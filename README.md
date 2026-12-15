@@ -42,8 +42,8 @@ Muesca pide cada permiso solo cuando enciendes la funcion que lo usa:
 
 ### Actualizaciones
 
-Muesca busca versiones nuevas una vez por dia y avisa con sus novedades. Se instala con un clic y se
-vuelve a abrir sola, sin repetir el paso de "Abrir de todas formas" ni los permisos. Se apaga o se busca
+Muesca busca versiones nuevas al abrirse y cada 6 horas. Si hay una, avisa con una notificacion de macOS
+y en la isla; un clic muestra las novedades. Se instala con un clic y se vuelve a abrir sola, sin repetir el paso de "Abrir de todas formas" ni los permisos. Se apaga o se busca
 a mano en **Ajustes > General > Actualizaciones**.
 
 ## Funciones
@@ -75,7 +75,7 @@ a mano en **Ajustes > General > Actualizaciones**.
   Si el disco tiene caratula animada, se busca en las paginas publicas de Apple Music, que no son una
   API oficial y pueden cambiar; Apple recibe el titulo y el artista. Las dos se apagan en
   Ajustes > Bloqueo.
-- Actualizaciones automaticas: busca una vez por dia, muestra las novedades y se instala con un clic. Cada version va firmada y se comprueba antes de instalarla.
+- Actualizaciones automaticas: busca al abrir y cada 6 horas, avisa con una notificacion y se instala con un clic. Cada version va firmada y se comprueba antes de instalarla.
 - Notificaciones de otras apps: el icono aparece a la izquierda de la isla. Un clic muestra el mensaje o abre la app.
 - **Beta, apagada por defecto.** Llamadas de WhatsApp, FaceTime, el iPhone, Teams, Zoom, Discord, Slack, Webex, Telegram, Signal y Skype, y de Meet,
   Teams o Zoom en el navegador. La isla muestra la app, el tiempo y si la camara esta encendida, y la musica pasa a un

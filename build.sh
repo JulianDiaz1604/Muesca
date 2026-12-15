@@ -1,5 +1,6 @@
 #!/bin/bash
-# Compila Muesca y arma Muesca.app. Uso: ./build.sh
+# Compila Muesca y arma Muesca.app. Uso: ./build.sh [--no-install]
+# Con --no-install solo deja la app en build/, sin instalarla ni abrirla.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -48,6 +49,8 @@ codesign --force --sign "$SIGN" "$SPARKLE_B/Updater.app"
 codesign --force --sign "$SIGN" "$SPARKLE"
 codesign --force --sign "$SIGN" "$HELPER"
 codesign --force --sign "$SIGN" "$APP"
+
+[ "${1:-}" = "--no-install" ] && exit 0
 
 DEST="$HOME/Applications"
 mkdir -p "$DEST"

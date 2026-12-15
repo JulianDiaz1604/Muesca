@@ -139,6 +139,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] in self?.model.ring($0) }
             .store(in: &bag)
 
+        Updates.shared.onFound = { [weak self] in
+            self?.model.show(HUD(symbol: "arrow.down.circle.fill", detail: "v\($0)"), in: .overlays, for: 5)
+        }
         Updates.shared.start()
         settings.$autoUpdates.removeDuplicates()
             .sink { Updates.shared.setAutomatic($0) }

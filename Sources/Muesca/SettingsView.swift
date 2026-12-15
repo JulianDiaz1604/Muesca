@@ -648,7 +648,16 @@ struct SettingsView: View {
             seconds("Duración", $settings.accessoryDuration)
         }
         Card {
-            ChoiceRow(title: "Icono de los audífonos", selection: $settings.headphones3D, options: [(true, "Animado en 3D"), (false, "Plano")])
+            VStack(alignment: .leading, spacing: 12) {
+                RowLabel(title: "Icono de los audífonos")
+                HStack(spacing: 10) {
+                    headphones(true, "Animado en 3D")
+                    headphones(false, "Plano")
+                }
+                .padding(.horizontal, -7)
+            }
+            .padding(.top, 14)
+            .padding(.bottom, 10)
             if settings.headphones3D {
                 RowDivider()
                 SwitchRow(title: "También en el reproductor", isOn: $settings.playerHeadphones3D)
@@ -775,6 +784,36 @@ struct SettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    /// Muestra el aviso de conexion tal como se ve en la isla, con el modelo 3D girando o el icono plano.
+    private func headphones(_ animated: Bool, _ title: String) -> some View {
+        let chosen = settings.headphones3D == animated
+        return Button { settings.headphones3D = animated } label: {
+            VStack(spacing: 9) {
+                HStack(spacing: 8) {
+                    if animated {
+                        SpinningHeadphones(model: .proBuds, size: 30).frame(width: 26, height: 26)
+                    } else {
+                        Image(systemName: HeadphoneModel.proBuds.rawValue).font(.system(size: 16, weight: .medium)).frame(width: 26)
+                    }
+                    Text("AirPods Pro").font(.system(size: 13, weight: .medium))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 34)
+                .background(.black, in: Capsule())
+                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(chosen ? 0.95 : 0.6))
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 92)
+            .background(.white.opacity(chosen ? 0.12 : 0.04), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(.white.opacity(chosen ? 0.35 : 0.07), lineWidth: chosen ? 1 : 0.5) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title), icono de los audífonos")
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
