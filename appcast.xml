@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+    <channel>
+        <title>Muesca</title>
+        <link>https://raw.githubusercontent.com/JulianDiaz1604/Muesca/main/appcast.xml</link>
+        <description>Versiones de Muesca</description>
+        <language>es</language>
+        <item>
+            <title>Muesca 0.1.0-beta</title>
+            <pubDate>Tue, 15 Dec 2026 13:11:05 -0500</pubDate>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>0.1.0-beta</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h3>Primera beta de Muesca</h3><ul><li>Isla dinamica sobre el notch, o capsula en la barra de menu en pantallas sin notch.</li><li>Musica con caratula, ondas y controles; avisos de volumen, brillo, bateria y audifonos.</li><li>Temporizadores, clima, notificaciones y actividad de asistentes de codigo en la isla.</li><li>Pantalla de bloqueo con reproductor y letras (experimental).</li><li><b>Beta:</b> llamadas en la isla. Vienen apagadas; se encienden en Ajustes &gt; Llamadas.</li><li>Actualizaciones automaticas desde esta version.</li></ul><p>La primera vez macOS pide permitir la app en Ajustes del Sistema &gt; Privacidad y seguridad &gt; Abrir de todas formas. Los pasos estan en el README.</p>]]></description>
+            <enclosure url="https://github.com/JulianDiaz1604/Muesca/releases/download/v0.1.0-beta/Muesca-0.1.0-beta.dmg" sparkle:edSignature="i2Nr+ITmgjF89g0EB7KqCn9Asn9mjAa/fltgU4t4uDbWahQ7Rvo6eq4if2opYPmeErzi3hKcrNSA5JTxWLdRBA==" length="4572672" type="application/octet-stream"/>
+        </item>
+    </channel>
+</rss>
