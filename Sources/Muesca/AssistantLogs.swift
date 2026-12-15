@@ -195,6 +195,8 @@ struct GrokLog {
     private var asking: [String: String] = [:]
     /// Las lineas con hora la traen al principio; las otras toman la ultima vista.
     private var last: Date?
+    /// Primera anotacion seguida del programa que dijo que no corria ningun turno.
+    private var idleSince: Date?
     /// App donde se ven, para abrirla con un clic.
     var app: String?
 
@@ -249,6 +251,7 @@ struct GrokLog {
             if turns[id]?.isDone != false {
                 turns[id] = AssistantTurn(id: id, kind: .grok, start: last ?? now, app: app)
             }
+            idleSince = nil
             requests[id] = Self.field("generationUUID", in: line) ?? group(2)
         } else if finished, let session = group(1) ?? Self.field("sessionId", in: line),
                   let request = group(2) ?? Self.field("turnId", in: line),
@@ -278,10 +281,20 @@ struct GrokLog {
         return id.components(separatedBy: "\\").first
     }
 
-    /// El programa anota cada minuto cuantos turnos corren. Si ninguno, los que siguen abiertos se perdieron.
+    /// El programa anota cada minuto cuantos turnos corren. A veces anota cero con un turno en marcha,
+    /// asi que un turno abierto solo se da por perdido si dos anotaciones seguidas dicen cero
+    /// y el registro no escribio nada entre las dos.
     mutating func running(_ count: Int, at date: Date) {
-        guard count == 0 else { return }
-        for (id, turn) in turns where !turn.isDone && turn.start < date.addingTimeInterval(-5) {
+        guard count == 0 else { idleSince = nil; return }
+        guard let first = idleSince else { idleSince = date; return }
+        // La misma anotacion se relee cada medio segundo.
+        guard date > first else { return }
+        if let last = last, last > first {
+            idleSince = date
+            return
+        }
+        idleSince = nil
+        for (id, turn) in turns where !turn.isDone && turn.start < first.addingTimeInterval(-5) {
             turns[id] = nil
             requests[id] = nil
             asking = asking.filter { $0.value != id }

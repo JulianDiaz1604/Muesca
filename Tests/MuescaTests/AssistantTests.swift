@@ -163,11 +163,34 @@ import Testing
         read("2026-12-14T19:59:20.000Z INFO  Turn terminal blob reads ctx=agent_host.\(id).\(turn)/agent_host.turn meta={component: storage}")
         #expect(log.turns[id]?.end == LogDateForTests.parse("2026-12-14T19:59:20.000Z"))
 
-        // Un turno que quedo abierto se quita cuando el programa dice que no corre ninguno.
+        // Un turno que quedo abierto se quita cuando el programa dice dos veces seguidas que no corre ninguno
+        // y el registro sigue quieto entre las dos.
         read(#"turn-routing: Selected Agent Host turn runtime {"conversationId":"otra","generationUUID":"x"}"#)
         #expect(log.turns["otra"]?.isDone == false)
         log.running(0, at: LogDateForTests.parse("2026-12-14T20:01:00.000Z")!)
+        log.running(0, at: LogDateForTests.parse("2026-12-14T20:01:00.000Z")!)
+        #expect(log.turns["otra"]?.isDone == false)
+        log.running(0, at: LogDateForTests.parse("2026-12-14T20:02:00.000Z")!)
         #expect(log.turns["otra"] == nil && log.turns[id] != nil)
+    }
+
+    /// El programa a veces anota que no corre ningun turno con uno en marcha. Si el registro sigue
+    /// escribiendo, el turno se mantiene.
+    @Test func grokKeepsATurnThatStillWritesToTheLog() {
+        var log = GrokLog()
+        let id = "39e1aaaa-0000-4000-8000-000000000001"
+        func read(_ text: String) { log.read(Data(text.utf8), now: start) }
+        read("2026-12-15T19:36:58.713Z INFO  requestContext.prewarm meta={workspaces: 1}")
+        read(#"@anysphere/agent-host:turn-routing: Selected Agent Host turn runtime {"conversationId":"\#(id)","generationUUID":"cf19c7f9-0000-4000-8000-000000000006"}"#)
+        log.running(0, at: LogDateForTests.parse("2026-12-15T19:37:36.014Z")!)
+        #expect(log.turns[id]?.isDone == false)
+        read("2026-12-15T19:38:10.000Z DEBUG Setting token details for client token ring meta={outputTokens: 40}")
+        log.running(0, at: LogDateForTests.parse("2026-12-15T19:38:36.019Z")!)
+        #expect(log.turns[id]?.isDone == false && log.turns[id]?.tokens == 40)
+        // Un turno nuevo vuelve a empezar la cuenta.
+        log.running(1, at: LogDateForTests.parse("2026-12-15T19:39:36.022Z")!)
+        log.running(0, at: LogDateForTests.parse("2026-12-15T19:40:36.000Z")!)
+        #expect(log.turns[id]?.isDone == false)
     }
 
     @Test func grokReadsBothLineFormats() {

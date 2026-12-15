@@ -6,6 +6,15 @@
         <description>Versiones de Muesca</description>
         <language>es</language>
         <item>
+            <title>Muesca 0.2.1-beta</title>
+            <pubDate>Tue, 15 Dec 2026 14:43:33 -0500</pubDate>
+            <sparkle:version>3</sparkle:version>
+            <sparkle:shortVersionString>0.2.1-beta</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h3>Muesca 0.2.1 beta</h3><ul><li><b>Grok Build en las actividades:</b> a veces un turno en marcha desaparecia de la isla, porque Grok Build anotaba por un momento que no tenia ninguno corriendo. Ahora solo se quita si lo confirma dos veces seguidas y no escribe nada entre medio.</li></ul>]]></description>
+            <enclosure url="https://github.com/JulianDiaz1604/Muesca/releases/download/v0.2.1-beta/Muesca-0.2.1-beta.dmg" sparkle:edSignature="owd+QHTCaexgV59DHun7ZFHnvKbqUnBpcVghyZ4To6ZvJoClS47/wbxHvifwX5qY08V3SEiQXcII+bQYSip6AA==" length="4590592" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>Muesca 0.2.0-beta</title>
             <pubDate>Tue, 15 Dec 2026 14:25:46 -0500</pubDate>
             <sparkle:version>2</sparkle:version>
