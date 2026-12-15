@@ -7,8 +7,8 @@
     <key>CFBundleName</key><string>Muesca</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.2.1-beta</string>
-    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundleShortVersionString</key><string>0.2.2-beta</string>
+    <key>CFBundleVersion</key><string>4</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>SUFeedURL</key><string>https://raw.githubusercontent.com/JulianDiaz1604/Muesca/main/appcast.xml</string>
