@@ -46,7 +46,11 @@ final class Assistants: ObservableObject {
     private let alive: (Int32) -> Bool
     private let queue = DispatchQueue(label: "muesca.assistants", qos: .utility)
     private var watch: FolderWatch?
+    /// Las pruebas lo apagan para comprobar que Grok Build se lee igual sin avisos de macOS.
+    private let watchesFiles: Bool
     private var timer: DispatchSourceTimer?
+    private var timerEvery: TimeInterval?
+    private static let busyEvery: TimeInterval = 0.5, idleEvery: TimeInterval = 2
     private var enabled: Set<AssistantTurn.Kind> = []
     private var claudeOn: Bool { enabled.contains(.code) || enabled.contains(.desktop) }
     private var codexOn: Bool { enabled.contains(.codex) }
@@ -67,8 +71,10 @@ final class Assistants: ObservableObject {
 
     init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
          doneLinger: TimeInterval = 3,
-         alive: @escaping (Int32) -> Bool = { kill($0, 0) == 0 || errno == EPERM }) {
+         alive: @escaping (Int32) -> Bool = { kill($0, 0) == 0 || errno == EPERM },
+         watchesFiles: Bool = true) {
         self.home = home
+        self.watchesFiles = watchesFiles
         self.doneLinger = doneLinger
         self.alive = alive
     }
@@ -96,7 +102,7 @@ final class Assistants: ObservableObject {
             enabled = kinds
             watch?.stop()
             let folders = (claudeOn ? [sessions] : []) + (codexOn ? [codexSessions] : []) + (grokOn ? [grokDaemon] : [])
-            watch = folders.isEmpty ? nil : FolderWatch(folders, queue: queue) { [weak self] in self?.changed($0) }
+            watch = folders.isEmpty || !watchesFiles ? nil : FolderWatch(folders, queue: queue) { [weak self] in self?.changed($0) }
             claude = claude.filter { kinds.contains($0.value.turn.kind) }
             if !codexOn { codex = [:] }
             if !grokOn { grok = nil } else if grok == nil { startGrok() }
@@ -111,7 +117,7 @@ final class Assistants: ObservableObject {
         if claudeOn, paths.contains(where: { $0.contains("/.claude/") }) { scan() }
         for path in Set(paths) where codexOn && path.contains("/.codex/") && path.hasSuffix(".jsonl") { readCodex(path) }
         if grokOn, paths.contains(where: { $0.hasSuffix("/agent-host-daemon/daemon.log") }) { readGrok() }
-        if grokOn, paths.contains(where: { $0.hasSuffix("/lifecycle/last-memory.json") }) { checkGrok() }
+        if grokOn, paths.contains(where: { $0.hasSuffix("/lifecycle/last-memory.json") }) { readGrok(); checkGrok() }
         publish()
     }
 
@@ -206,10 +212,13 @@ final class Assistants: ObservableObject {
     }
 
     /// Mientras hay un turno en marcha se leen los tokens nuevos y se ve si el programa sigue abierto.
+    /// Sin turnos solo se lee lo nuevo de Grok Build.
     private func tick() {
-        scan()
-        // Codex no avisa si se cierra a la mitad.
-        for (path, item) in codex where item.log.turn?.isDone == false && Date().timeIntervalSince(item.touched) > 600 { codex[path] = nil }
+        if timerEvery == Self.busyEvery {
+            scan()
+            // Codex no avisa si se cierra a la mitad.
+            for (path, item) in codex where item.log.turn?.isDone == false && Date().timeIntervalSince(item.touched) > 600 { codex[path] = nil }
+        }
         // El aviso de cambios del registro de Grok Build no siempre llega: se lee lo nuevo, que es poco.
         if grokOn { readGrok(); checkGrok() }
         publish()
@@ -223,17 +232,20 @@ final class Assistants: ObservableObject {
         if let end = next?.end {
             queue.asyncAfter(deadline: .now() + end.timeIntervalSince(now) + doneLinger + 0.02) { [weak self] in self?.publish() }
         }
-        if turns.contains(where: { !$0.isDone }) {
-            if timer == nil {
+        // Con un turno en marcha se revisa todo cada medio segundo. Sin ninguno, el registro de Grok Build
+        // igual se lee cada 2 s: queda abierto mientras crece y macOS no siempre avisa del cambio.
+        let every: TimeInterval? = turns.contains(where: { !$0.isDone }) ? Self.busyEvery : grokOn ? Self.idleEvery : nil
+        if every != timerEvery {
+            timer?.cancel()
+            timer = nil
+            timerEvery = every
+            if let every = every {
                 let source = DispatchSource.makeTimerSource(queue: queue)
-                source.schedule(deadline: .now() + 0.5, repeating: 0.5, leeway: .milliseconds(100))
+                source.schedule(deadline: .now() + every, repeating: every, leeway: .milliseconds(100))
                 source.setEventHandler { [weak self] in self?.tick() }
                 source.resume()
                 timer = source
             }
-        } else {
-            timer?.cancel()
-            timer = nil
         }
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
