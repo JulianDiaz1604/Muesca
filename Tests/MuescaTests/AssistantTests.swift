@@ -106,6 +106,30 @@ import Testing
         #expect(tail.lines().isEmpty)
     }
 
+    /// El registro de Grok Build queda abierto y macOS no siempre avisa cuando crece: se lee igual sin avisos.
+    @Test func findsAGrokTurnWithoutFileEvents() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let daemon = home.appendingPathComponent(".grok/agent-host-daemon")
+        try FileManager.default.createDirectory(at: daemon, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = daemon.appendingPathComponent("daemon.log")
+        try Data("2026-12-15T19:58:46.505Z INFO  requestContext.prewarm meta={workspaces: 1}\n".utf8).write(to: file)
+        let assistants = Assistants(home: home, watchesFiles: false)
+        assistants.configure([.grok])
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await MainActor.run { assistants.current } == nil)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data((#"@anysphere/agent-host:turn-routing: Selected Agent Host turn runtime {"conversationId":"c","generationUUID":"g"}"# + "\n").utf8))
+        var found = false
+        for _ in 0..<40 where !found {
+            found = await MainActor.run { assistants.current?.kind == .grok && assistants.current?.isDone == false }
+            if !found { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        try handle.close()
+        #expect(found)
+    }
+
     @Test func followsAClaudeSessionFromTheRequestToTheAnswer() async throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let sessions = home.appendingPathComponent(".claude/sessions")
