@@ -95,7 +95,8 @@ struct IslandView: View {
                 }
                 .background(alignment: .topLeading) {
                     ActivityBall(item: model.ball(.left), side: .left, notchHeight: model.notchSize.height / model.unit, gap: model.ballGap,
-                                 round: !model.hasNotch, artwork: media.artwork, now: model.still ? Date() : nil)
+                                 round: !model.hasNotch, artwork: media.artwork, now: model.still ? Date() : nil,
+                                 headphones3D: model.settings.headphones3D)
                         .scaleEffect(model.unit, anchor: .topLeading)
                 }
                 .scaleEffect(model.hoveredBall == nil ? 1 : BallLayout.lean, anchor: BallLayout.leanAnchor(model.hoveredBall))
