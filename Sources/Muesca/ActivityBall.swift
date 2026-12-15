@@ -125,10 +125,17 @@ struct ActivityBall: View {
     var artwork: NSImage?
     /// Momento fijo para las imagenes; sin el, el anillo avanza solo.
     var now: Date?
+    /// Los audifonos del cambio de salida giran en 3D, como en el aviso de conexion.
+    var headphones3D = false
     /// Al irse se sigue viendo lo ultimo que mostraba.
     @StateObject private var last = LastItem()
 
     private var shown: Bool { item != nil }
+
+    /// Modelo que gira en el costado, o nulo para el icono plano.
+    static func spinning(_ symbol: String, headphones3D: Bool) -> HeadphoneModel? {
+        headphones3D ? HeadphoneModel(symbol: symbol) : nil
+    }
 
     var body: some View {
         let current = item ?? last.item
@@ -162,7 +169,12 @@ struct ActivityBall: View {
         case .notice(let notice):
             NoticeIcon(notice: notice, size: 24)
                 .accessibilityLabel("Notificación de \(AppIcon.name(notice.app))")
-        case .output(let symbol): Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+        case .output(let symbol):
+            if let model = Self.spinning(symbol, headphones3D: headphones3D) {
+                SpinningHeadphones(model: model, size: 26)
+            } else {
+                Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+            }
         case .assistant(let turn, let icon, let showsWaiting):
             // Al costado: el icono mientras trabaja, una pregunta si espera y la marca al terminar.
             if turn.isDone {

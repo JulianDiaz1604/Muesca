@@ -484,3 +484,12 @@ private enum LogDateForTests {
         return formatter.date(from: text)
     }
 }
+
+@Suite struct OutputBallTests {
+    /// Con un asistente a la vista, el cambio de salida va al costado: ahi tambien giran los audifonos en 3D.
+    @Test func turnsTheHeadphonesWhenThe3DIconIsOn() {
+        #expect(ActivityBall.spinning("airpodspro", headphones3D: true) == .proBuds)
+        #expect(ActivityBall.spinning("airpodspro", headphones3D: false) == nil)
+        #expect(ActivityBall.spinning("hifispeaker.fill", headphones3D: true) == nil)
+    }
+}
