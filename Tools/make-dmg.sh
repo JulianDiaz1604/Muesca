@@ -17,7 +17,7 @@ if [ ! -x "$VENV/bin/dmgbuild" ]; then
     "$VENV/bin/pip" install -q dmgbuild
 fi
 
-./build.sh </dev/null
+./build.sh --no-install </dev/null
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
 NAME="Muesca-$VERSION"
 WORK="build/dmg"

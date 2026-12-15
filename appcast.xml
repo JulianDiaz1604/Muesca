@@ -6,6 +6,15 @@
         <description>Versiones de Muesca</description>
         <language>es</language>
         <item>
+            <title>Muesca 0.2.0-beta</title>
+            <pubDate>Tue, 15 Dec 2026 14:25:46 -0500</pubDate>
+            <sparkle:version>2</sparkle:version>
+            <sparkle:shortVersionString>0.2.0-beta</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h3>Muesca 0.2.0 beta</h3><ul><li><b>Nuevo selector de audifonos:</b> en Ajustes &gt; Dispositivos ahora ves cada opcion tal como aparece en la isla, el modelo 3D girando o el icono plano.</li><li><b>Aviso de actualizaciones:</b> cuando hay una version nueva, Muesca avisa con una notificacion de macOS y en la isla. Un clic muestra las novedades e instala.</li><li>Busca versiones nuevas al abrirse y cada 6 horas.</li></ul>]]></description>
+            <enclosure url="https://github.com/JulianDiaz1604/Muesca/releases/download/v0.2.0-beta/Muesca-0.2.0-beta.dmg" sparkle:edSignature="b8DvkS5/5x86z2I5i3xBvakFuhCU6uJqTa4ONAdP1J4bDE9AMMUC5CDG9ZrEjGjo/FVEhM/X91LwtlihragZCg==" length="4589568" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>Muesca 0.1.0-beta</title>
             <pubDate>Tue, 15 Dec 2026 13:11:05 -0500</pubDate>
             <sparkle:version>1</sparkle:version>
