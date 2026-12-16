@@ -6,6 +6,15 @@
         <description>Versiones de Muesca</description>
         <language>es</language>
         <item>
+            <title>Muesca 0.2.3-beta</title>
+            <pubDate>Wed, 16 Dec 2026 06:34:17 -0500</pubDate>
+            <sparkle:version>5</sparkle:version>
+            <sparkle:shortVersionString>0.2.3-beta</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h3>Muesca 0.2.3 beta</h3><ul><li><b>Aviso de versiones nuevas siempre:</b> cada version nueva llega con una notificacion de macOS y se instala con un clic. Ya no se descarga en silencio para instalarse al cerrar la app.</li></ul>]]></description>
+            <enclosure url="https://github.com/JulianDiaz1604/Muesca/releases/download/v0.2.3-beta/Muesca-0.2.3-beta.dmg" sparkle:edSignature="n/UNLq/zQMt+lW3SEdCvsuQT3D8pvetTTxXu76Y2ycl97hAEV8SuDcDczekq1QHibxXh/BI0erVzkAjeY2InBQ==" length="4593152" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>Muesca 0.2.2-beta</title>
             <pubDate>Tue, 15 Dec 2026 16:12:38 -0500</pubDate>
             <sparkle:version>4</sparkle:version>
