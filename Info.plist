@@ -14,6 +14,7 @@
     <key>SUFeedURL</key><string>https://raw.githubusercontent.com/JulianDiaz1604/Muesca/main/appcast.xml</string>
     <key>SUPublicEDKey</key><string>xhcA1qcSevlVZNpETYo+G7IMhoCf5QosHYfoodhGVMo=</string>
     <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUAllowsAutomaticUpdates</key><false/>
     <key>SUScheduledCheckInterval</key><integer>21600</integer>
     <key>NSContactsUsageDescription</key>
     <string>Muesca usa tus contactos para mostrar la foto de quien te escribe.</string>
