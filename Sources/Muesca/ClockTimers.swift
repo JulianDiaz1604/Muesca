@@ -137,6 +137,32 @@ final class ClockTimers: NSObject, ObservableObject {
 
     static let app = "com.apple.clock"
     static func openClock() { AppLauncher.open(app) }
+
+    /// Botones del aviso de Reloj que detienen el sonido.
+    static func isStop(_ label: String) -> Bool {
+        let text = label.lowercased()
+        return ["detener", "stop", "parar"].contains { !text.isEmpty && text.hasPrefix($0) }
+    }
+
+    /// Pulsa "Detener" en el aviso de Reloj que suena. Funciona aunque Muesca esconda los avisos de macOS.
+    /// Requiere el permiso de Accesibilidad. Bloquea un momento: llamarla fuera del hilo principal.
+    @discardableResult
+    static func silence() -> Bool {
+        guard AXIsProcessTrusted(),
+              let center = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first else { return false }
+        let root = AXUIElementCreateApplication(center.processIdentifier)
+        AXUIElementSetMessagingTimeout(root, 0.3)
+        let name = AppIcon.name(app)
+        var alert: AXUIElement?
+        var budget = 1500
+        AXTree.walk(root, maxDepth: 12, budget: &budget) { element in
+            guard let text: String = AXTree.attribute(element, "AXDescription"), NoticeBanner.belongs(text, to: name) else { return false }
+            alert = element
+            return true
+        }
+        guard let alert = alert, let stop = CallControl.all(in: alert).first(where: { isStop($0.label) }) else { return false }
+        return stop.press()
+    }
 }
 
 enum AppLauncher {

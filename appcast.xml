@@ -6,6 +6,15 @@
         <description>Versiones de Muesca</description>
         <language>es</language>
         <item>
+            <title>Muesca 0.2.4-beta</title>
+            <pubDate>Thu, 17 Dec 2026 16:19:08 -0500</pubDate>
+            <sparkle:version>6</sparkle:version>
+            <sparkle:shortVersionString>0.2.4-beta</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h3>Muesca 0.2.4 beta</h3><ul><li><b>Icono nuevo.</b></li><li><b>Silenciar el temporizador:</b> cuando suena, un clic en su gota (o en la isla) lo detiene. Necesita el permiso de Accesibilidad.</li></ul>]]></description>
+            <enclosure url="https://github.com/JulianDiaz1604/Muesca/releases/download/v0.2.4-beta/Muesca-0.2.4-beta.dmg" sparkle:edSignature="eVYQlECof1qP4RPzPBN1v7SmzSLz4OdLebyLOnpd/CxCwBevTtaBuRwv4KdY4gya2KTVzR6oFtp3wRlwcdwMAw==" length="5764096" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>Muesca 0.2.3-beta</title>
             <pubDate>Wed, 16 Dec 2026 06:34:17 -0500</pubDate>
             <sparkle:version>5</sparkle:version>
