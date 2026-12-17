@@ -6,6 +6,15 @@
         <description>Versiones de Muesca</description>
         <language>es</language>
         <item>
+            <title>Muesca 0.2.5-beta</title>
+            <pubDate>Thu, 17 Dec 2026 16:47:44 -0500</pubDate>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>0.2.5-beta</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h3>Muesca 0.2.5 beta</h3><ul><li><b>Ajustes:</b> el contenido ya no se ve encima del titulo al desplazarse.</li><li><b>Interruptores:</b> con la ventana de Ajustes en segundo plano, los encendidos siguen azules y ya no parecen apagados.</li></ul>]]></description>
+            <enclosure url="https://github.com/JulianDiaz1604/Muesca/releases/download/v0.2.5-beta/Muesca-0.2.5-beta.dmg" sparkle:edSignature="PKTntF2lmS/Xo6PcSuICZZbj9FD8IaFXN2h/x/TggHWRdj1CwuOqgd1qNsHOzAC2ZECO4BSYzBDl4G4IF81aBA==" length="5766144" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>Muesca 0.2.4-beta</title>
             <pubDate>Thu, 17 Dec 2026 16:19:08 -0500</pubDate>
             <sparkle:version>6</sparkle:version>

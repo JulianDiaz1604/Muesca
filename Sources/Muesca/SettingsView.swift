@@ -219,9 +219,12 @@ struct SettingsView: View {
             }
             .id(selection.section)
             .mask {
-                // El contenido se desvanece al pasar debajo del titulo.
-                LinearGradient(stops: [.init(color: .clear, location: 0.055), .init(color: .black, location: 0.125)],
-                               startPoint: .top, endPoint: .bottom)
+                // El contenido desaparece antes de llegar al titulo, sea cual sea el alto de la ventana.
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: 88)
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                    Color.black
+                }
             }
             HStack(spacing: 10) {
                 Image(systemName: selection.section.symbol).font(.system(size: 22, weight: .semibold))
