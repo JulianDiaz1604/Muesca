@@ -488,8 +488,20 @@ final class IslandModel: ObservableObject {
         ringing?.fire()
     }
 
+    /// Detiene el sonido del temporizador. Si no encuentra el aviso de Reloj, abre Reloj.
+    var silenceClock: () -> Void = {
+        DispatchQueue.global(qos: .userInitiated).async {
+            if !ClockTimers.silence() { DispatchQueue.main.async { ClockTimers.openClock() } }
+        }
+    }
+
     func openBallApp(_ side: BallSide) {
         guard let item = ball(side) else { return }
+        // El temporizador que suena se silencia con un clic, este o no encendido abrir la app.
+        if case .timer(let timer) = item, timer.isRinging {
+            silenceClock()
+            return haptic()
+        }
         if case .notice(let notice) = item { return tap(notice) }
         if case .assistant(let turn, _, let showsWaiting) = item, turn.waiting, showsWaiting { return showQuestion() }
         guard settings.activityOpensApp else { return }
@@ -606,6 +618,10 @@ final class IslandModel: ObservableObject {
         // Mientras suena, la isla tiene sus propios botones.
         if !expanded, ringingCall != nil { return }
         if !expanded, activeCall == nil, main == .assistant, asking != nil { return showQuestion() }
+        if !expanded, activeCall == nil, mainTimer?.isRinging == true {
+            silenceClock()
+            return haptic()
+        }
         open()
     }
 
