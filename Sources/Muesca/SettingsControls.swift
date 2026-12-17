@@ -15,10 +15,10 @@ struct CapsuleToggle: ToggleStyle {
 
 private struct CapsuleToggleBody: View {
     let configuration: ToggleStyleConfiguration
-    /// Con la ventana en segundo plano el azul pasa a gris.
+    /// Con la ventana en segundo plano el azul se apaga un poco, pero sigue viendose encendido.
     @Environment(\.controlActiveState) private var window
 
-    private var active: Bool { configuration.isOn && window != .inactive }
+    private var active: Bool { configuration.isOn }
     private var knob: Color { active ? Color(red: 0.88, green: 0.92, blue: 1) : .white.opacity(0.9) }
 
     var body: some View {
@@ -27,7 +27,7 @@ private struct CapsuleToggleBody: View {
             Spacer(minLength: 12)
             Button { configuration.isOn.toggle() } label: {
                 Capsule()
-                    .fill(active ? SettingsStyle.blue : .white.opacity(0.09))
+                    .fill(active ? SettingsStyle.blue.opacity(window == .inactive ? 0.6 : 1) : .white.opacity(0.09))
                     .frame(width: 54, height: 24)
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
                         Capsule().fill(knob).frame(width: 32, height: 20).padding(2)
