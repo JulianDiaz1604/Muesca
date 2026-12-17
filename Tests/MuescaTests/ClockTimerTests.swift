@@ -56,4 +56,39 @@ import Testing
         #expect(m.mainTimer == nil && m.state == .idle)
         #expect(ClockTimer.text(125.2) == "2:06" && ClockTimer.text(3725) == "1:02:05")
     }
+
+    /// Un clic en el temporizador que suena lo silencia: en la gota del costado o en la isla.
+    @Test func aClickSilencesTheRingingTimer() {
+        let rang = ClockTimer(id: "a", duration: 60, state: .rang(Date()))
+        let terminal = AssistantTurn(id: "t", kind: .code, start: Date(), app: "com.apple.Terminal")
+        let m = IslandModel(settings: testPrefs(), media: NowPlaying(), timers: ClockTimers(preview: rang), assistants: Assistants(preview: terminal))
+        m.settings.hapticFeedback = false
+        var silenced = 0
+        m.silenceClock = { silenced += 1 }
+        let side: BallSide = m.ball(.left) == .timer(rang) ? .left : .right
+        #expect(m.ball(side) == .timer(rang))
+        m.openBallApp(side)
+        #expect(silenced == 1)
+
+        let alone = IslandModel(settings: testPrefs(), media: NowPlaying(), timers: ClockTimers(preview: rang))
+        alone.settings.hapticFeedback = false
+        alone.silenceClock = { silenced += 1 }
+        #expect(alone.mainTimer == rang)
+        alone.click()
+        #expect(silenced == 2 && !alone.expanded)
+    }
+
+    @Test func aClickOnARunningTimerStillOpensTheIsland() {
+        let running = ClockTimer(id: "a", duration: 60, state: .paused(remaining: 30))
+        let m = IslandModel(settings: testPrefs(), media: NowPlaying(), timers: ClockTimers(preview: running))
+        var silenced = 0
+        m.silenceClock = { silenced += 1 }
+        m.click()
+        #expect(silenced == 0 && m.expanded)
+    }
+
+    @Test func findsTheStopButtonOfTheClockAlert() {
+        #expect(ClockTimers.isStop("Detener") && ClockTimers.isStop("Stop") && ClockTimers.isStop("Parar"))
+        #expect(!ClockTimers.isStop("Repetir") && !ClockTimers.isStop("Repeat") && !ClockTimers.isStop(""))
+    }
 }
