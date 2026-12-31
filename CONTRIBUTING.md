@@ -22,10 +22,11 @@ Todo entra por pull request. `main` solo recibe `release/*` y `hotfix/*`.
 
 1. Desde `develop`, crea `release/<version>`.
 2. En `Info.plist`, cambia `CFBundleShortVersionString` y sube `CFBundleVersion` en uno.
-3. Escribe las novedades en un archivo Markdown, por ejemplo `build/notes.md`.
+3. Escribe las novedades en `CHANGELOG.md`, en una seccion `## <version>`. Es lo que ve la gente en la ventana de
+   actualizacion, en Ajustes > Actualizaciones y en el Release.
 4. Ejecuta:
 
-        Tools/release.sh build/notes.md
+        Tools/release.sh
 
    El script arma el DMG, lo firma para las actualizaciones, crea el Release en GitHub con el DMG,
    agrega la version a `appcast.xml` y hace commit de ese cambio.

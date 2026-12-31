@@ -1,16 +1,23 @@
 #!/bin/bash
 # Publica una version: arma el DMG, lo firma para Sparkle, crea el Release en GitHub
 # y agrega la version a appcast.xml. Ver CONTRIBUTING.md.
-# Uso: Tools/release.sh <novedades.md>
+# Uso: Tools/release.sh
+# Las novedades salen de la seccion de esa version en CHANGELOG.md, que tambien va dentro de la app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-NOTES="${1:?Uso: Tools/release.sh <novedades.md>}"
 REPO="JulianDiaz1604/Muesca"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
 BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist)
 MINIMUM=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" Info.plist)
 TAG="v$VERSION"
+mkdir -p build
+NOTES="build/notes-$VERSION.md"
+awk -v version="## $VERSION" '/^## /{found = ($0 == version)} found' CHANGELOG.md > "$NOTES"
+if ! grep -q '^- ' "$NOTES"; then
+    echo "Falta la seccion \"## $VERSION\" en CHANGELOG.md. Sin ella nadie veria que cambio."
+    exit 1
+fi
 
 if rg -q "<sparkle:version>$BUILD</sparkle:version>" appcast.xml; then
     echo "La version $BUILD ya esta en appcast.xml. Sube CFBundleVersion en Info.plist."

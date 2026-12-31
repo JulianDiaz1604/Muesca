@@ -10,7 +10,7 @@ final class IslandPanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
@@ -33,6 +33,7 @@ final class IslandController {
     private var pressed: BallSide??
     private var fullscreenTimer: Timer?
     private var insideTimer: Timer?
+    private var fileDrag = FileDragWatch()
     private var bag = Set<AnyCancellable>()
 
     init(model: IslandModel, space: FixedSpace?, screen: @escaping () -> NSScreen?) {
@@ -58,7 +59,15 @@ final class IslandController {
         panel.hidesOnDeactivate = false
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = FirstClickHostingView(rootView: IslandView(model: model, media: model.media))
+        let host = IslandHostingView(rootView: IslandView(model: model, media: model.media))
+        host.registerForDraggedTypes([])
+        host.accepts = { [weak self] in self?.takesFiles(at: $0) == true }
+        host.receive = { [weak self] in self?.receive($0) == true }
+        host.changed = { [weak self] ended in
+            if ended { self?.fileDrag.released() }
+            self?.mouseMoved()
+        }
+        panel.contentView = host
         self.panel = panel
 
         place()
@@ -90,6 +99,14 @@ final class IslandController {
                 NSWorkspace.shared.frontmostApplication?.activate()
             }
             .store(in: &bag)
+        // Al soltar un archivo propio o cerrar un menu, el mouse puede haber quedado lejos.
+        model.$holds
+            .dropFirst()
+            .filter(\.isEmpty)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.mouseMoved() }
+            .store(in: &bag)
+        model.strip.moved = { [weak self] in self?.mouseMoved() }
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
             observers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -101,9 +118,11 @@ final class IslandController {
             self?.checkFullscreen()
         }
 
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .scrollWheel, .leftMouseDown], handler: { [weak self] event in
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .scrollWheel, .leftMouseDown, .leftMouseUp], handler: { [weak self] event in
             self?.notePointer(event)
-            if [.mouseMoved, .leftMouseDragged].contains(event.type) { self?.mouseMoved() }
+            self?.noteDrag(event)
+            if event.type == .leftMouseDown { self?.closeNow() }
+            if [.mouseMoved, .leftMouseDragged, .leftMouseUp].contains(event.type) { self?.mouseMoved() }
         }) { monitors.append(m) }
 
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .scrollWheel, .leftMouseDown, .leftMouseDragged, .leftMouseUp], handler: { [weak self] event in
@@ -172,18 +191,58 @@ final class IslandController {
         [BallSide.right, .left].first { ballRect($0).contains(NSEvent.mouseLocation) }
     }
 
+    /// Sigue los arrastres que empiezan en otra app.
+    private func noteDrag(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDown: fileDrag.pressed(count: NSPasteboard(name: .drag).changeCount)
+        case .leftMouseUp: fileDrag.released()
+        case .leftMouseDragged where model.acceptsFiles:
+            let pasteboard = NSPasteboard(name: .drag)
+            _ = fileDrag.dragged(count: pasteboard.changeCount) { pasteboard.types ?? [] }
+        default: break
+        }
+    }
+
+    /// Un arrastre de archivos cerca de la isla abre el estante.
+    private func trackFiles(visible: Bool) {
+        // Al terminar el arrastre no siempre llega el aviso de soltar.
+        if fileDrag.active, NSEvent.pressedMouseButtons & 1 == 0 { fileDrag.released() }
+        let near = visible && fileDrag.active && model.acceptsFiles && !model.held && dropArea.contains(NSEvent.mouseLocation)
+        if model.filesNear != near { model.filesNear = near }
+        if near { model.openForDrop() }
+    }
+
+    private var dropArea: NSRect {
+        guard let screen = screen() else { return .zero }
+        return ShelfDrop.area(island: islandRect, screen: screen.frame, menuBar: model.notchSize.height)
+    }
+
+    private func takesFiles(at point: NSPoint) -> Bool {
+        model.acceptsFiles && !model.replying && (panel?.alphaValue ?? 0) > 0 && islandRect.contains(point)
+    }
+
+    private func receive(_ pasteboard: NSPasteboard) -> Bool {
+        guard model.shelf.receive(pasteboard) else { return false }
+        model.openForDrop()
+        model.haptic()
+        return true
+    }
+
     private func mouseMoved() {
         // Oculta no responde al mouse.
         let visible = (panel?.alphaValue ?? 0) > 0
+        trackFiles(visible: visible)
         let ball = visible ? ballUnderMouse : nil
         let inside = visible && islandRect.contains(NSEvent.mouseLocation) || ball != nil
-            || model.expanded && [.notice, .question].contains(model.visiblePage) && noticeSpot.contains(NSEvent.mouseLocation)
+            || model.expanded && [.notice, .question, .shelf].contains(model.visiblePage) && noticeSpot.contains(NSEvent.mouseLocation)
+            || model.expanded && model.visiblePage == .meeting && noticeSpot.contains(NSEvent.mouseLocation)
         captureMouse(inside)
         model.pointerInside = inside
         let hovering = inside && ball == nil && !model.expanded
         if model.hovering != hovering { model.hovering = hovering }
         if model.hoveredBall != ball { model.hoveredBall = ball }
-        if inside {
+        // Cerca con archivos no se cierra, aunque el mouse todavia no este sobre ella.
+        if inside || model.filesNear {
             closeWork?.cancel()
             closeWork = nil
             guard !model.expanded, model.settings.expandOnHover, model.hud == nil, ball == nil, openWork == nil else { return }
@@ -196,14 +255,22 @@ final class IslandController {
         } else {
             openWork?.cancel()
             openWork = nil
-            guard model.expanded, !model.replying, !model.autoPreviewing, closeWork == nil else { return }
+            guard model.expanded, !model.replying, !model.autoPreviewing, !model.held, closeWork == nil else { return }
             let work = DispatchWorkItem { [weak self] in
                 self?.closeWork = nil
+                guard self?.model.held == false else { return }
                 self?.model.close()
             }
             closeWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + model.settings.closeDelay, execute: work)
         }
+    }
+
+    /// Un clic en otro lado es seguir con otra cosa: si ya esperaba para cerrarse, se cierra sin esperar mas.
+    private func closeNow() {
+        guard let work = closeWork else { return }
+        work.perform()
+        work.cancel()
     }
 
     /// Fuera de la isla, los clics pasan a lo que haya debajo: la barra de menu y las ventanas.
@@ -286,6 +353,8 @@ final class IslandController {
         if let side = target {
             noticeSpot = ballRect(side)
             model.openBallApp(side)
+        } else if let mark = model.transcriptMark, mark.contains((NSEvent.mouseLocation.x - islandRect.minX) / model.scale) {
+            model.stopTranscript()
         } else {
             model.click()
         }
@@ -299,6 +368,10 @@ final class IslandController {
         let size = TourLayout.skip
         // `islandRect` baja dos puntos menos que la isla por el margen de arriba.
         return NSRect(x: island.maxX - size.width, y: island.minY, width: size.width, height: size.height + 2)
+    }
+
+    private var scrollsShelf: Bool {
+        model.expanded && model.visiblePage == .shelf && model.strip.view?.scrolls(at: NSEvent.mouseLocation) == true
     }
 
     private func feed(_ event: NSEvent) -> SwipeAction? {
@@ -318,6 +391,8 @@ final class IslandController {
 
     private func swipe(_ event: NSEvent) {
         guard let action = feed(event) else { return }
+        // Sobre una fila que no entra completa, los lados y la rueda la desplazan.
+        if scrollsShelf, action == .left || action == .right || Pointer(phase: event.phase, momentum: event.momentumPhase) == .mouse { return }
         let mouse = Pointer(phase: event.phase, momentum: event.momentumPhase) == .mouse
         Log.app.notice("\(mouse ? "rueda" : "gesto", privacy: .public) \(String(describing: action), privacy: .public)")
         if mouse { model.wheel(action) } else { model.perform(action) }
@@ -328,7 +403,8 @@ final class IslandController {
         guard let panel = panel else { return }
         // Con la Mac bloqueada decide el ajuste de bloqueo: lo que haya debajo no se ve.
         let hide = model.hidden || (model.locked ? !model.settings.lockIsland
-            : model.settings.hideInFullscreen && screen().map(Fullscreen.active(on:)) == true)
+            // Una transcripcion en marcha siempre se ve.
+            : model.settings.hideInFullscreen && !model.transcriber.isRunning && screen().map(Fullscreen.active(on:)) == true)
         let alpha: CGFloat = hide ? 0 : 1
         guard panel.alphaValue != alpha else { return }
         Log.app.notice("isla: \(hide ? "ocultar" : "mostrar", privacy: .public)")

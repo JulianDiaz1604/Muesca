@@ -37,6 +37,13 @@ enum AXTree {
         return value as? T
     }
 
+    static func element(_ parent: AXUIElement, _ name: String) -> AXUIElement? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(parent, name as CFString, &value) == .success, let found = value,
+              CFGetTypeID(found) == AXUIElementGetTypeID() else { return nil }
+        return (found as! AXUIElement)
+    }
+
     static func children(_ element: AXUIElement) -> [AXUIElement] { attribute(element, "AXChildren") ?? [] }
 
     static func app(_ pid: pid_t) -> AXUIElement {
@@ -120,6 +127,17 @@ enum MicUse {
         var output: Bool
     }
 
+    /// Los procesos de audio de la app de una llamada.
+    static func processes(of source: CallSource) -> [AudioObjectID] {
+        processes.filter { id in
+            var pid = pid_t(0)
+            var size = UInt32(MemoryLayout<pid_t>.size)
+            var a = Audio.address(kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal)
+            AudioObjectGetPropertyData(id, &a, 0, nil, &size, &pid)
+            return CallApps.source(bundle: bundle(id), owner: FrontApp.owner(of: pid), anyApp: true) == source
+        }
+    }
+
     static var processes: [AudioObjectID] {
         let system = AudioObjectID(kAudioObjectSystemObject)
         var a = Audio.address(kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal)
@@ -168,6 +186,13 @@ final class MicWatch {
     private var block: AudioObjectPropertyListenerBlock?
     private var listBlock: AudioObjectPropertyListenerBlock?
     private static let selectors = [kAudioProcessPropertyIsRunningInput, kAudioProcessPropertyIsRunningOutput]
+    /// Core Audio no siempre avisa, y una llamada llego a verse mas de un minuto tarde: tambien se mira cada tanto.
+    private let interval: TimeInterval
+    private var timer: Timer?
+
+    init(interval: TimeInterval = 3) { self.interval = interval }
+
+    deinit { timer?.invalidate() }
 
     var enabled = false {
         didSet {
@@ -187,9 +212,15 @@ final class MicWatch {
         listBlock = list
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &listAddress, .main, list)
         refresh()
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in self?.onChange?() }
+        timer.tolerance = interval / 3
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     private func stop() {
+        timer?.invalidate()
+        timer = nil
         if let list = listBlock { AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &listAddress, .main, list) }
         listening.forEach(forget)
         listening = []
@@ -528,11 +559,6 @@ final class IncomingCalls {
         return false
     }
 
-    /// Titulos de las ventanas del navegador, para saber si la llamada es de Meet, Teams o Zoom.
-    static func titles(_ pid: pid_t) -> [String] {
-        AXTree.windows(pid).compactMap { AXTree.attribute($0, "AXTitle") }
-    }
-
     /// Trae al frente la ventana donde esta la llamada.
     static func raise(_ pid: pid_t, service: String) -> Bool {
         guard let window = AXTree.windows(pid).first(where: { CallApps.webService([AXTree.attribute($0, "AXTitle") ?? ""]) == service }) else { return false }
@@ -541,25 +567,33 @@ final class IncomingCalls {
 }
 
 /// Llamadas de cualquier app: la que suena y la que esta en curso.
-/// Una llamada en curso es una app de llamadas con el microfono abierto. Sigue mientras la app tenga el microfono
+/// Una llamada en curso es una app de llamadas con el microfono abierto, y ya fuera de la vista previa. Sigue mientras la app tenga el microfono
 /// o el sonido, y termina unos segundos despues de soltar los dos.
 final class Calls: ObservableObject {
     @Published private(set) var call: Call?
-    @Published private(set) var muted = false
+    /// Los botones que ofrece la app de la llamada, y como estan.
+    @Published private(set) var reading = CallReading()
+    @Published private var mute = MuteState()
+    var muted: Bool { mute.isMuted }
+    /// Quien silencio el microfono. La app es nula si no se sabe.
+    var muteChanges: AnyPublisher<MuteState, Never> { $mute.eraseToAnyPublisher() }
 
     /// Lo fijan los ajustes.
     var browsers = true
     var anyApp = false
     var incoming = true {
-        didSet { ringer.enabled = enabled && incoming }
+        didSet { ringer.enabled = enabled && incoming && watches }
     }
 
     var enabled = false {
         didSet {
             guard enabled != oldValue else { return }
-            mic.enabled = enabled
-            ringer.enabled = enabled && incoming
-            if enabled { update() } else { finish() }
+            mic.enabled = enabled && watches
+            ringer.enabled = enabled && incoming && watches
+            if enabled { update() } else {
+                closeGate()
+                finish()
+            }
         }
     }
 
@@ -570,18 +604,59 @@ final class Calls: ObservableObject {
     private var rang: (call: Call, date: Date)?
     private var endWork: DispatchWorkItem?
     private var cameraTimer: Timer?
-    private static let grace = 4.0
     /// Cuanto sigue una llamada solo con sonido, sin microfono.
     private static let mutedLimit = 180.0
     private var lastInput = Date.distantPast
+    private var gap = CallGap()
+
+    /// El microfono esta abierto, pero quiza en la vista previa. Mientras tanto no se muestra nada.
+    private var gate: CallGate?
+    private var gateTimer: Timer?
+    /// Cambia con cada espera y con cada llamada: lo que se leyo para la anterior no cuenta.
+    private var gateTurn = 0
+    private var turn = 0
+    private var isChecking = false
+    private var isReading = false
+    private var readings: [DispatchWorkItem] = []
+    /// La sala donde se entro.
+    private var page: String?
+    private var ticks = 0
+    /// Islas que muestran la pagina de la llamada.
+    private var viewers = Set<ObjectIdentifier>()
+    private var viewTimer: Timer?
+    private var staleWork: DispatchWorkItem?
+    /// Sin mirar, el estado de la app deja de valer pasado este tiempo: puede haber cambiado alla.
+    private static let fresh = 10.0
+
+    private let watches: Bool
+    private let users: () -> [MicUse.User]
+    private let owner: (pid_t) -> String?
+    private let panel: CallPanel
+    private let linked: (CallSource) -> Bool?
+    private let setMic: (Bool) -> Bool
+    private let clock: () -> Date
+    private let grace: TimeInterval
 
     /// Para las pruebas y las imagenes: una llamada fija, sin mirar el sistema.
-    convenience init(preview: Call) {
-        self.init()
+    convenience init(preview: Call, reading: CallReading = CallReading(), mute: MuteState = MuteState()) {
+        self.init(watches: false)
         call = preview
+        self.reading = reading
+        self.mute = mute
     }
 
-    init() {
+    /// Las pruebas no miran los microfonos ni las apps de verdad.
+    init(watches: Bool = true, users: @escaping () -> [MicUse.User] = { MicUse.users }, owner: @escaping (pid_t) -> String? = { FrontApp.owner(of: $0) },
+         panel: CallPanel = SystemCallPanel(), linked: @escaping (CallSource) -> Bool? = CallLink.active, setMic: @escaping (Bool) -> Bool = { MicMute.set($0) },
+         clock: @escaping () -> Date = { Date() }, grace: TimeInterval = 4) {
+        self.watches = watches
+        self.users = users
+        self.owner = owner
+        self.panel = panel
+        self.linked = linked
+        self.setMic = setMic
+        self.clock = clock
+        self.grace = grace
         mic.onChange = { [weak self] in self?.update() }
         ringer.onRing = { [weak self] in self?.ringing($0) }
         ringer.onEnd = { [weak self] in self?.stoppedRinging() }
@@ -597,34 +672,81 @@ final class Calls: ObservableObject {
 
     /// Devuelve el microfono si quedo silenciado.
     func release() {
-        guard muted else { return }
-        MicMute.set(false)
-        muted = false
+        guard mute.system else { return }
+        _ = setMic(false)
+        mute.system = false
     }
 
     // MARK: En curso
 
-    private func update() {
+    func update() {
         guard enabled else { return }
-        let users = MicUse.users
-        let found = users.compactMap { user -> (source: CallSource, user: MicUse.User)? in
-            guard let source = CallApps.source(bundle: user.bundle, owner: FrontApp.owner(of: user.pid), anyApp: anyApp),
+        let found = users().compactMap { user -> (source: CallSource, user: MicUse.User)? in
+            guard let source = CallApps.source(bundle: user.bundle, owner: owner(user.pid), anyApp: anyApp),
                   browsers || !source.isBrowser else { return nil }
             return (source, user)
         }
         if let call = call, call.stage == .active, let source = call.source {
             let talking = found.contains { $0.source == source && $0.user.input }
-            if talking { lastInput = Date() }
+            if talking { lastInput = clock() }
             // Algunas apps sueltan el microfono al silenciarse: siguen en la llamada mientras suenan, un rato.
             // Otras dejan el sonido abierto siempre, y asi la llamada igual termina.
-            let sounding = !source.isBrowser && Date().timeIntervalSince(lastInput) < Self.mutedLimit
+            let sounding = !source.isBrowser && clock().timeIntervalSince(lastInput) < Self.mutedLimit
                 && found.contains { $0.source == source && $0.user.output }
-            if talking || sounding { return keep() }
+            if talking || sounding {
+                keep()
+                // Colgar y volver a entrar enseguida es otra llamada, aunque la anterior no haya terminado de cerrarse.
+                guard gap.back(clock()), talking else { return }
+                finish()
+                return approach(source)
+            }
         }
         if let source = CallApps.best(found.filter { $0.user.input }.map { $0.source }), source != call?.source || call?.stage != .active {
-            return begin(source)
+            if call?.stage == .active { endSoon() }
+            return approach(source)
         }
+        closeGate()
         if call?.stage == .active { endSoon() }
+    }
+
+    // MARK: Antes de entrar
+
+    /// Con el microfono abierto, se mira si ya se entro. Sin vista previa posible, la llamada empieza enseguida.
+    private func approach(_ source: CallSource) {
+        // Si recien sono y se contesto, no hay nada que comprobar.
+        let answered = rang.map { Date().timeIntervalSince($0.date) < 90 } ?? false
+        guard CallGate.watches(source), !(source == .phone && answered) else { return begin(source) }
+        if gate?.source != source {
+            closeGate()
+            gate = CallGate(source: source)
+            Log.app.notice("llamada: micrófono abierto, falta saber si ya se entró")
+            if watches {
+                // Core Audio no avisa al pasar de la vista previa a la llamada.
+                let timer = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in self?.update() }
+                RunLoop.main.add(timer, forMode: .common)
+                gateTimer = timer
+            }
+        }
+        guard !isChecking else { return }
+        isChecking = true
+        let turn = gateTurn
+        queue.async { [weak self, panel, linked] in
+            let found = panel.read(source, arriving: true)
+            let link = linked(source)
+            DispatchQueue.main.async {
+                guard let self = self, turn == self.gateTurn else { return }
+                self.isChecking = false
+                if self.gate?.check(found.presence, linked: link) == true { self.begin(source, found) }
+            }
+        }
+    }
+
+    private func closeGate() {
+        gateTimer?.invalidate()
+        gateTimer = nil
+        gate = nil
+        isChecking = false
+        gateTurn += 1
     }
 
     private func keep() {
@@ -632,9 +754,11 @@ final class Calls: ObservableObject {
         endWork = nil
     }
 
-    private func begin(_ source: CallSource) {
+    private func begin(_ source: CallSource, _ found: CallReading? = nil) {
         keep()
-        var next = Call(source: source, app: Self.app(for: source), name: "", stage: .active, started: Date(), video: Camera.inUse)
+        closeGate()
+        reset()
+        var next = Call(source: source, app: Self.app(for: source), name: "", stage: .active, started: clock(), video: watches && Camera.inUse)
         next.name = Self.name(for: source, app: next.app)
         // Si recien sono, se sabe quien es.
         if let rang = rang, Date().timeIntervalSince(rang.date) < 90, rang.call.app == next.app || source == .phone {
@@ -643,48 +767,173 @@ final class Calls: ObservableObject {
             next.caller = rang.call.caller
         }
         rang = nil
-        lastInput = Date()
+        lastInput = clock()
         let wasRinging = call?.stage == .ringing
         Log.app.notice("llamada en curso: \(next.app, privacy: .public)")
         call = next
         // Se contesto desde la app: el aviso ya no hace falta.
         if wasRinging { ringer.end() }
+        if let found = found { took(found) }
+        readSoon()
+        guard watches else { return }
         cameraTimer?.invalidate()
         // Durante la llamada se mira la camara, y si la app sigue en la llamada aunque nada cambie.
         cameraTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             guard let self = self, self.call?.stage == .active else { return }
-            let video = Camera.inUse
+            let video = self.reading.state(.camera) ?? Camera.inUse
             if self.call?.video != video { self.call?.video = video }
             self.update()
+            self.checkStillInside(source)
         }
-        if case .browser(let browser) = source { nameWebCall(browser) }
     }
 
-    /// Meet, Teams o Zoom en vez del nombre del navegador.
-    private func nameWebCall(_ browser: String) {
-        let pids = NSRunningApplication.runningApplications(withBundleIdentifier: browser).map(\.processIdentifier)
-        queue.async { [weak self] in
-            guard AXIsProcessTrusted(), let service = CallApps.webService(pids.flatMap(IncomingCalls.titles)) else { return }
-            let webApp = CallApps.webApp(service, browser: browser)
+    /// Al salir, el microfono puede seguir abierto un rato. Si la conexion sigue viva alcanza con mirar cada tanto.
+    private func checkStillInside(_ source: CallSource) {
+        guard call?.source == source, CallGate.watches(source), source != .phone, viewers.isEmpty else { return }
+        ticks += 1
+        if ticks % 4 == 0 || linked(source) != true && ticks % (source.isBrowser ? 1 : 2) == 0 { look() }
+    }
+
+    /// Nada de una llamada pasa a la siguiente, y el microfono vuelve a como estaba.
+    private func reset() {
+        release()
+        turn += 1
+        ticks = 0
+        gap = CallGap()
+        page = nil
+        readings.forEach { $0.cancel() }
+        readings = []
+        staleWork?.cancel()
+        isReading = false
+        reading = CallReading()
+        mute = MuteState()
+    }
+
+    // MARK: Botones de la app
+
+    /// Al empezar: la sala tarda en dibujarse.
+    private func readSoon() {
+        for delay in [0.0, 3, 10, 30] {
+            let work = DispatchWorkItem { [weak self] in self?.look() }
+            readings.append(work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        }
+    }
+
+    /// Mientras se ve la pagina de la llamada, los botones se leen seguido.
+    func watch(_ viewer: ObjectIdentifier, _ on: Bool) {
+        if on { viewers.insert(viewer) } else { viewers.remove(viewer) }
+        guard viewers.isEmpty == (viewTimer != nil) || !watches else { return }
+        viewTimer?.invalidate()
+        viewTimer = nil
+        guard !viewers.isEmpty else { return expire() }
+        look()
+        guard watches else { return }
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.look() }
+        timer.tolerance = 0.5
+        RunLoop.main.add(timer, forMode: .common)
+        viewTimer = timer
+    }
+
+    /// Lee los botones fuera del hilo principal.
+    func look(_ done: (() -> Void)? = nil) {
+        guard enabled, let source = call?.source, call?.stage == .active, done != nil || !isReading else { return }
+        isReading = true
+        let turn = self.turn
+        queue.async { [weak self, panel] in
+            let found = panel.read(source, arriving: false)
             DispatchQueue.main.async {
-                guard self?.call?.source == .browser(browser) else { return }
-                Log.app.notice("llamada en el navegador: \(service, privacy: .public)\(webApp == nil ? "" : ", con app web", privacy: .public)")
-                self?.call?.name = service
-                if let webApp = webApp { self?.call?.app = webApp } else { self?.call?.service = service }
+                guard let self = self, turn == self.turn else { return }
+                self.isReading = false
+                self.took(found)
+                if turn == self.turn { done?() }
+            }
+        }
+    }
+
+    private func took(_ found: CallReading) {
+        guard let source = call?.source, call?.stage == .active else { return }
+        var found = found
+        let isOther = page != nil && found.page != nil && found.page != page
+        switch found.presence {
+        case .inside where isOther:
+            Log.app.notice("llamada: se entró en otra sala")
+            return begin(source, found)
+        case .outside where !isOther:
+            Log.app.notice("llamada terminada: se salió de la sala")
+            finish()
+            return update()
+        case .outside:
+            // Es la vista previa de otra: la llamada sigue en una pestana que no se ve.
+            found = CallReading(isHidden: true)
+        case .inside: page = found.page
+        case nil: break
+        }
+        if reading != found { reading = found }
+        // Solo si se lee el estado: silenciar a ciegas podria hacer lo contrario.
+        let app = found.state(.mute)
+        if mute.app != app { mute.app = app }
+        if let video = found.state(.camera), call?.video != video { call?.video = video }
+        name(found.service)
+        expire()
+    }
+
+    /// Un "silenciado" viejo es peor que ninguno.
+    private func expire() {
+        staleWork?.cancel()
+        guard viewers.isEmpty else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard self?.mute.app != nil else { return }
+            self?.mute.app = nil
+        }
+        staleWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.fresh, execute: work)
+    }
+
+    /// Meet, Teams o Zoom en vez del nombre del navegador. Una vez que se sabe, no cambia al pasar de pestana.
+    private func name(_ service: String?) {
+        guard let service = service, let call = call, case .browser(let browser) = call.source, call.service == nil, call.app == browser else { return }
+        let webApp = CallApps.webApp(service, browser: browser)
+        Log.app.notice("llamada en el navegador: \(service, privacy: .public)\(webApp == nil ? "" : ", con app web", privacy: .public)")
+        self.call?.name = service
+        if let webApp = webApp { self.call?.app = webApp } else { self.call?.service = service }
+    }
+
+    /// Pulsa un boton de la app. Despues se vuelve a leer, porque manda lo que ella muestre.
+    private func press(_ kind: CallControlKind, target: Bool?, _ done: @escaping (Bool) -> Void) {
+        guard let source = call?.source, call?.stage == .active else { return }
+        let turn = self.turn
+        queue.async { [weak self, panel, page] in
+            let pressed = panel.press(kind, target: target, in: source, page: page)
+            DispatchQueue.main.async {
+                guard let self = self, turn == self.turn else { return }
+                done(pressed)
+                for delay in [0.3, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.look() } }
             }
         }
     }
 
     private func endSoon() {
+        gap.silent(clock())
         guard endWork == nil else { return }
         let work = DispatchWorkItem { [weak self] in
-            self?.endWork = nil
-            guard self?.call?.stage == .active else { return }
-            Log.app.notice("llamada terminada")
-            self?.finish()
+            guard let self = self else { return }
+            self.endWork = nil
+            guard self.call?.stage == .active else { return }
+            guard self.call?.source?.isBrowser == true else { return self.over() }
+            // Algunas paginas sueltan el microfono al silenciarse: si se ve el boton de colgar, la llamada sigue.
+            self.look { [weak self] in
+                guard let self = self else { return }
+                if self.reading.presence == .inside { self.gap.stillInside() } else { self.over() }
+            }
         }
         endWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.grace, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + grace, execute: work)
+    }
+
+    private func over() {
+        Log.app.notice("llamada terminada")
+        finish()
     }
 
     /// Sin llamada, el microfono vuelve a como estaba.
@@ -692,7 +941,7 @@ final class Calls: ObservableObject {
         keep()
         cameraTimer?.invalidate()
         cameraTimer = nil
-        release()
+        reset()
         if !enabled { ringer.end() }
         call = nil
     }
@@ -751,16 +1000,42 @@ final class Calls: ObservableObject {
 
     func toggleMute() {
         guard call?.stage == .active else { return }
-        let next = !muted
-        if MicMute.set(next) { muted = next }
+        switch mute.next {
+        case .system(let on): muteSystem(on)
+        case .app(let on):
+            press(.mute, target: on) { [weak self] pressed in
+                if pressed { self?.mute.app = on }
+                // Sin su boton, al menos el microfono de la Mac se calla.
+                if !pressed, on { self?.muteSystem(true) }
+            }
+        }
+    }
+
+    private func muteSystem(_ on: Bool) {
+        if setMic(on) { mute.system = on }
+    }
+
+    func toggleCamera() {
+        guard reading.has(.camera) else { return }
+        press(.camera, target: reading.state(.camera).map { !$0 }) { [weak self] pressed in if !pressed { self?.open() } }
+    }
+
+    /// Para compartir, la app pasa adelante: ahi se elige que mostrar.
+    func toggleShare() {
+        guard reading.has(.share) else { return }
+        if reading.state(.share) == true { return press(.share, target: false) { [weak self] pressed in if !pressed { self?.open() } } }
+        open()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.press(.share, target: true) { _ in } }
     }
 
     /// Pulsa el boton de colgar de la app. Si no lo encuentra, abre la app para colgar ahi.
     func hangUp() {
         guard let call = call, call.stage == .active else { return }
         let pids = Self.pids(of: call)
-        queue.async { [weak self] in
-            let done = IncomingCalls.hangUp(app: call.app, pids: pids)
+        queue.async { [weak self, panel, page] in
+            // En un navegador solo vale el boton de la pagina de la llamada: otra pestana puede tener un "Salir".
+            let done = call.source.map { panel.press(.hangUp, target: nil, in: $0, page: page) } == true
+                || call.source?.isBrowser == false && IncomingCalls.hangUp(app: call.app, pids: pids)
             if !done { DispatchQueue.main.async { self?.open() } }
         }
     }
@@ -770,8 +1045,9 @@ final class Calls: ObservableObject {
         if case .browser(let browser) = call.source, call.app == browser,
            let app = NSRunningApplication.runningApplications(withBundleIdentifier: browser).first {
             let service = call.name
-            queue.async {
-                _ = IncomingCalls.raise(app.processIdentifier, service: service)
+            queue.async { [panel] in
+                // Con la pestana ya a la vista alcanza con su ventana.
+                if !IncomingCalls.raise(app.processIdentifier, service: service) { _ = panel.reveal(service, in: .browser(browser)) }
                 DispatchQueue.main.async { app.activate() }
             }
             return

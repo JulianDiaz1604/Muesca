@@ -39,6 +39,10 @@ final class NowPlaying: ObservableObject {
     var source: MusicSource? = .auto {
         didSet { if source != oldValue { refresh() } }
     }
+    /// Apps cuya reproduccion no se muestra. Las elige Ajustes.
+    var hidden: [String] = [] {
+        didSet { if hidden != oldValue { choose() } }
+    }
     private var sources: [String] { source?.players ?? [] }
 
     private let system = SystemPlayer()
@@ -96,6 +100,7 @@ final class NowPlaying: ObservableObject {
         systemSong = update.track
         systemTrack = update.track?.scriptedBundle == true ? nil : update.track
         systemArtwork = update.track == nil ? nil : (update.artwork ?? systemArtwork)
+        if let app = update.track?.app { Players.note(app) }
         choose()
         if update.artwork != nil, let t = track, !t.scripted, t.id == systemTrack?.id { loadArtwork(for: t) }
         if update.artwork != nil, borrowsCover, let t = track, Self.same(t, systemSong) { show(systemCover) }
@@ -110,10 +115,11 @@ final class NowPlaying: ObservableObject {
     }
 
     private func choose() {
-        apply(Self.choose(scripted: scriptedTrack, system: source == .auto ? systemTrack : nil, current: track?.app))
+        func shown(_ track: Track?) -> Track? { track.flatMap { Players.shows($0, hidden: hidden) ? $0 : nil } }
+        apply(Self.choose(scripted: shown(scriptedTrack), system: source == .auto ? shown(systemTrack) : nil, current: track?.app))
     }
 
-    private static let browsers: Set<String> = [
+    static let browsers: Set<String> = [
         "com.apple.Safari", "com.google.Chrome", "company.thebrowser.Browser", "company.thebrowser.dia",
         "com.microsoft.edgemac", "com.brave.Browser", "org.mozilla.firefox", "com.operasoftware.Opera",
         "com.vivaldi.Vivaldi", "app.zen-browser.zen"

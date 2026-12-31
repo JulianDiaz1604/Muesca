@@ -159,13 +159,26 @@ struct IslandView: View {
                     // Sus partes aparecen una por una.
                     WeatherView(forecast: model.weather.forecast, detailed: model.settings.weatherDetailed, animated: !model.still)
                         .transition(.asymmetric(insertion: .identity, removal: Self.leave))
+                } else if model.visiblePage == .shelf {
+                    ShelfView(shelf: model.shelf, strip: model.strip, model: model, width: size.width - (model.hasNotch ? 36 : 44))
+                        .padding(.top, model.hasNotch ? model.notchSize.height + 5 : 24)
+                        .transition(.asymmetric(insertion: Self.enter, removal: Self.leave))
+                } else if model.visiblePage == .meeting, let meeting = model.nextMeeting {
+                    MeetingView(meeting: meeting, now: model.still ? model.meetings.now : nil, enter: model.enterMeeting)
+                        .padding(.top, model.hasNotch ? model.notchSize.height + 9 : 24)
+                        .padding(.horizontal, model.hasNotch ? 20 : 28)
+                        .padding(.bottom, model.hasNotch ? 16 : 22)
+                        .transition(.asymmetric(insertion: Self.enter, removal: Self.leave))
                 } else if model.visiblePage == .question, let turn = model.asking {
                     QuestionView(turn: turn, icon: model.settings.icon(turn.kind), open: model.answerInApp)
                         .padding(.top, model.noticeTop)
                         .transition(.asymmetric(insertion: Self.enter, removal: Self.leave))
                 } else if model.visiblePage == .call, let call = model.activeCall {
-                    CallPanelView(call: call, muted: model.calls.muted, waves: model.settings.callWaves, toggleMute: model.toggleMute, hangUp: model.hangUp,
-                                  open: model.openCall, now: model.still ? call.started.addingTimeInterval(83) : nil)
+                    CallPanelView(call: call, muted: model.calls.muted, waves: model.settings.callWaves, buttons: model.callButtons, press: model.press,
+                                  open: model.openCall, now: model.still ? call.started.addingTimeInterval(83) : nil,
+                                  transcriber: model.settings.callTranscribe ? model.transcriber : nil, transcript: model.transcriptState)
+                        .onAppear { model.calls.watch(ObjectIdentifier(model), true) }
+                        .onDisappear { model.calls.watch(ObjectIdentifier(model), false) }
                         .padding(.top, model.noticeTop)
                         .transition(.asymmetric(insertion: Self.enter, removal: Self.leave))
                 } else if model.visiblePage == .notice, let notice = model.notices.last {
@@ -212,7 +225,8 @@ struct IslandView: View {
             .frame(width: model.size(.tour).width)
             .transition(.blurReplace)
         } else if let call = model.activeCall {
-            CallCompact(call: call, muted: model.calls.muted, waves: model.settings.callWaves, now: model.still ? call.started.addingTimeInterval(83) : nil)
+            CallCompact(call: call, muted: model.calls.muted, waves: model.settings.callWaves, transcribing: model.transcriptState == .running,
+                        now: model.still ? call.started.addingTimeInterval(83) : nil)
                 .padding(.leading, model.hasNotch ? 9 : 11 * model.unit)
                 .padding(.trailing, model.hasNotch ? 11 : 13 * model.unit)
                 .frame(width: model.size(.call).width, height: model.notchSize.height)

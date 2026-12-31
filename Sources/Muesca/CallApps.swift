@@ -101,6 +101,49 @@ enum CallApps {
         ("messenger", "Messenger"), ("webex", "Webex"), ("jitsi", "Jitsi"), ("whereby", "Whereby"), ("facetime", "FaceTime")
     ]
 
+    /// Un servicio de llamadas, por la direccion de la pagina.
+    struct WebHost: Equatable {
+        let name: String
+        /// El sitio es solo para llamadas. En los demas, como Slack, tambien se chatea.
+        let isDedicated: Bool
+        /// Que sala es. Solo Meet la deja fija en la direccion.
+        let page: String
+    }
+
+    static func webHost(_ url: URL) -> WebHost? {
+        guard let host = url.host()?.lowercased() else { return nil }
+        let path = url.path()
+        func inside(_ domain: String) -> Bool { host == domain || host.hasSuffix("." + domain) }
+        func service(_ name: String, _ isDedicated: Bool = false, page: String? = nil) -> WebHost {
+            WebHost(name: name, isDedicated: isDedicated, page: page ?? host)
+        }
+        // La portada de Meet no es una reunion: una sala es "/abc-defg-hij".
+        if host == "meet.google.com" { return service("Meet", path.split(separator: "-").count == 3 || path.hasPrefix("/lookup/"), page: host + path) }
+        if ["teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft"].contains(host) { return service("Teams") }
+        if inside("zoom.us") || inside("zoom.com") { return service("Zoom", path.contains("/wc/")) }
+        if inside("webex.com") { return service("Webex", path.contains("/meet") || path.contains("/wbxmjs/")) }
+        if inside("discord.com") { return service("Discord") }
+        if host == "app.slack.com" { return service("Slack") }
+        if host == "web.whatsapp.com" { return service("WhatsApp") }
+        if inside("messenger.com") { return service("Messenger", path.hasPrefix("/groupcall")) }
+        if host == "facetime.apple.com" { return service("FaceTime", path.hasPrefix("/join")) }
+        if host == "meet.jit.si" || host == "8x8.vc" { return service("Jitsi", path.count > 1) }
+        if inside("whereby.com") { return service("Whereby", path.count > 1) }
+        return nil
+    }
+
+    /// Servicio de una pestana que no se ve, por su titulo. Solo los de reuniones: una pestana de Slack o de
+    /// WhatsApp suele estar abierta sin ninguna llamada.
+    static func tabService(_ title: String) -> String? {
+        let text = title.lowercased()
+        if ["meet - ", "meet: ", "meet – ", "google meet: "].contains(where: text.hasPrefix) { return "Meet" }
+        if text.contains("| microsoft teams") { return "Teams" }
+        if text.hasPrefix("zoom meeting") || text.contains("- zoom") || text.contains("| zoom") { return "Zoom" }
+        if text.contains("webex meeting") || text.contains("| webex") { return "Webex" }
+        if text.contains("jitsi meet") { return "Jitsi" }
+        return nil
+    }
+
     /// Icono propio de cada servicio web: un simbolo sobre un color, sin logos de otras empresas.
     static let webStyles: [String: (symbol: String, red: Double, green: Double, blue: Double)] = [
         "Meet": ("video.fill", 0.0, 0.6, 0.38),

@@ -24,6 +24,21 @@ import Testing
         #expect(CallApps.source(bundle: "local.muesca.app", owner: nil, anyApp: true) == nil)
     }
 
+    /// macOS no siempre avisa cuando se abre el microfono: tambien se revisa cada tanto.
+    @Test func looksAgainWithoutBeingTold() async throws {
+        let watch = MicWatch(interval: 0.05)
+        var looks = 0
+        watch.onChange = { looks += 1 }
+        watch.enabled = true
+        try await Task.sleep(for: .seconds(0.6))
+        #expect(looks >= 3)
+        watch.enabled = false
+        try await Task.sleep(for: .seconds(0.1))
+        let after = looks
+        try await Task.sleep(for: .seconds(0.3))
+        #expect(looks == after)
+    }
+
     @Test func meetTitleAndWaveSources() {
         #expect(CallApps.webService(["Meet: Integracion - FONAT 🔊"]) == "Meet")
         #expect(CallApps.webStyle("Meet").symbol == "video.fill")

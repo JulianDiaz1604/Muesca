@@ -162,6 +162,8 @@ final class Prefs: ObservableObject {
     @Published var expandOnHover = Prefs.value("expandOnHover", false) { didSet { Self.save(expandOnHover, "expandOnHover") } }
     /// Segundos que el mouse espera sobre la isla antes de abrirla.
     @Published var hoverDelay = Prefs.value("hoverDelay", 0.0) { didSet { Self.save(hoverDelay, "hoverDelay") } }
+    /// Segundos que la isla abierta espera al salir el mouse, por si vuelve.
+    @Published var closeDelay = Prefs.value("closeDelay", 1.5) { didSet { Self.save(closeDelay, "closeDelay") } }
     @Published var displayChoice = Prefs.choice("displayChoice", DisplayChoice.builtIn) { didSet { Self.save(displayChoice.rawValue, "displayChoice") } }
     /// Notificaciones de otras apps en un circulo.
     @Published var notices = Prefs.value("notices", true) { didSet { Self.save(notices, "notices") } }
@@ -179,6 +181,8 @@ final class Prefs: ObservableObject {
     @Published var hideSystemNotices = Prefs.value("hideSystemNotices", false) { didSet { Self.save(hideSystemNotices, "hideSystemNotices") } }
     /// Busca una version nueva una vez por dia.
     @Published var autoUpdates = Prefs.value("autoUpdates", true) { didSet { Self.save(autoUpdates, "autoUpdates") } }
+    /// Las versiones nuevas se instalan sin preguntar.
+    @Published var installUpdates = Prefs.value("installUpdates", false) { didSet { Self.save(installUpdates, "installUpdates") } }
     /// Esquinas inferiores de la pantalla redondeadas.
     @Published var roundCorners = Prefs.value("roundCorners", false) { didSet { Self.save(roundCorners, "roundCorners") } }
     /// La actividad de la app en primer plano no se muestra: ya esta a la vista.
@@ -193,6 +197,8 @@ final class Prefs: ObservableObject {
     // Musica
     @Published var mediaPlayer = Prefs.value("mediaPlayer", true) { didSet { Self.save(mediaPlayer, "mediaPlayer") } }
     @Published var musicSource = Prefs.choice("musicSource", MusicSource.auto) { didSet { Self.save(musicSource.rawValue, "musicSource") } }
+    /// Apps cuya reproduccion no aparece en la isla, por identificador.
+    @Published var hiddenPlayers = Prefs.value("hiddenPlayers", [String]()) { didSet { Self.save(hiddenPlayers, "hiddenPlayers") } }
     @Published var leftButton = Prefs.choice("leftButton", LeftButton.favorite) { didSet { Self.save(leftButton.rawValue, "leftButton") } }
     @Published var favoriteMatchesSong = Prefs.value("favoriteMatchesSong", false) { didSet { Self.save(favoriteMatchesSong, "favoriteMatchesSong") } }
     @Published var collapseOnPause = Prefs.value("collapseOnPause", true) { didSet { Self.save(collapseOnPause, "collapseOnPause") } }
@@ -215,7 +221,16 @@ final class Prefs: ObservableObject {
     @Published var callAnyApp = Prefs.value("callAnyApp", false) { didSet { Self.save(callAnyApp, "callAnyApp") } }
     @Published var callHaptics = Prefs.value("callHaptics", true) { didSet { Self.save(callHaptics, "callHaptics") } }
     /// Ondas de quien habla: tu microfono en verde y el otro lado en naranja.
+    /// Botones de la camara y de compartir pantalla, en las apps que los ofrecen.
+    @Published var callCamera = Prefs.value("callCamera", true) { didSet { Self.save(callCamera, "callCamera") } }
+    @Published var callShare = Prefs.value("callShare", true) { didSet { Self.save(callShare, "callShare") } }
     @Published var callWaves = Prefs.value("callWaves", true) { didSet { Self.save(callWaves, "callWaves") } }
+    /// Boton para transcribir la llamada. Experimental, y nunca empieza solo.
+    @Published var callTranscribe = Prefs.value("callTranscribe", false) { didSet { Self.save(callTranscribe, "callTranscribe") } }
+    /// Dias que se guarda una transcripcion. Cero la deja hasta quitarla.
+    @Published var transcriptDays = Prefs.value("transcriptDays", 7) { didSet { Self.save(transcriptDays, "transcriptDays") } }
+    /// Vacio usa el idioma del sistema.
+    @Published var transcriptLanguage = Prefs.value("transcriptLanguage", "") { didSet { Self.save(transcriptLanguage, "transcriptLanguage") } }
 
     // Clima
     @Published var weather = Prefs.value("weather", true) { didSet { Self.save(weather, "weather") } }
@@ -229,6 +244,12 @@ final class Prefs: ObservableObject {
     @Published var timerHaptics = Prefs.value("timerHaptics", true) { didSet { Self.save(timerHaptics, "timerHaptics") } }
     @Published var musicActivity = Prefs.value("musicActivity", true) { didSet { Self.save(musicActivity, "musicActivity") } }
     @Published var outputActivity = Prefs.value("outputActivity", true) { didSet { Self.save(outputActivity, "outputActivity") } }
+
+    /// Estante de archivos: se arrastran a la isla y se sacan despues.
+    @Published var shelf = Prefs.value("shelf", true) { didSet { Self.save(shelf, "shelf") } }
+
+    /// Proxima cita del calendario. Viene apagada porque necesita permiso.
+    @Published var meetings = Prefs.value("meetings", false) { didSet { Self.save(meetings, "meetings") } }
 
     // Asistentes de codigo
     @Published var assistants = Prefs.value("assistants", true) { didSet { Self.save(assistants, "assistants") } }
@@ -301,11 +322,13 @@ final class Prefs: ObservableObject {
         hapticStrength = .medium
         expandOnHover = false
         hoverDelay = 0
+        closeDelay = 1.5
         displayChoice = .builtIn
         hideFrontApp = false
         hideInFullscreen = true
         roundCorners = false
         autoUpdates = true
+        installUpdates = false
         notices = true
         noticeSeconds = 5
         noticeTap = .preview
@@ -320,6 +343,7 @@ final class Prefs: ObservableObject {
         soundVolume = 1
         mediaPlayer = true
         musicSource = .auto
+        hiddenPlayers = []
         leftButton = .favorite
         favoriteMatchesSong = false
         collapseOnPause = true
@@ -334,6 +358,11 @@ final class Prefs: ObservableObject {
         callAnyApp = false
         callHaptics = true
         callWaves = true
+        callCamera = true
+        callShare = true
+        callTranscribe = false
+        transcriptDays = 7
+        transcriptLanguage = ""
         weather = true
         weatherDetailed = false
         weatherPrecise = false
@@ -343,6 +372,8 @@ final class Prefs: ObservableObject {
         timerHaptics = true
         musicActivity = true
         outputActivity = true
+        shelf = true
+        meetings = false
         assistants = true
         claudeActivity = true
         codexActivity = true
