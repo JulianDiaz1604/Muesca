@@ -3,74 +3,80 @@ import Collaboration
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, media, weather, activities, assistants, notices, calls, glass, sound, devices, lockScreen, phone
+    case general, updates, island, glass, activities, media, weather, shelf, calendar, notices, calls, assistants, sound, devices, focus, lockScreen
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general: return "General"
+        case .updates: return "Actualizaciones"
+        case .island: return "Comportamiento"
+        case .glass: return "Vidrio"
+        case .activities: return "Actividades"
         case .media: return "Música"
         case .weather: return "Clima"
-        case .activities: return "Actividades"
-        case .assistants: return "Asistentes"
+        case .shelf: return "Portapapeles"
+        case .calendar: return "Calendario"
         case .notices: return "Notificaciones"
         case .calls: return "Llamadas"
-        case .glass: return "Vidrio"
-        case .sound: return "Sonido y pantalla"
-        case .devices: return "Dispositivos"
+        case .assistants: return "Asistentes"
+        case .sound: return "Volumen y brillo"
+        case .devices: return "Batería y audio"
+        case .focus: return "Concentración"
         case .lockScreen: return "Bloqueo"
-        case .phone: return "iPhone"
         }
     }
 
     var symbol: String {
         switch self {
         case .general: return "gear"
+        case .updates: return "arrow.down.circle.fill"
+        case .island: return "cursorarrow.motionlines"
+        case .glass: return "square.on.square.fill"
+        case .activities: return "circle.grid.2x1.fill"
         case .media: return "play.fill"
         case .weather: return "cloud.fill"
-        case .activities: return "circle.grid.2x1.fill"
-        case .assistants: return "sparkles"
+        case .shelf: return "tray.fill"
+        case .calendar: return "calendar"
         case .notices: return "bell.fill"
         case .calls: return "phone.fill"
-        case .glass: return "square.on.square.fill"
+        case .assistants: return "sparkles"
         case .sound: return "sun.max.fill"
         case .devices: return "bolt.fill"
+        case .focus: return "moon.fill"
         case .lockScreen: return "lock.fill"
-        case .phone: return "laptopcomputer.and.iphone"
         }
     }
 
-    /// Secciones que todavia no tienen funciones.
-    var pending: Bool {
-        self == .phone
-    }
-
-    /// Textos de las opciones, para el buscador.
     /// Funciones en prueba: vienen apagadas y llevan una etiqueta.
     var isBeta: Bool { self == .calls }
 
+    /// Textos de las opciones, para el buscador.
     var keywords: [String] {
         switch self {
-        case .general:
-            return ["Abrir al iniciar sesion", "Vibracion", "Intensidad", "Abrir con el mouse", "Demora", "Pantalla",
-                    "Ocultar la app en uso", "Primer plano", "Ocultar en pantalla completa", "Ocultar en capturas", "Icono de la barra de menu", "Redondear las esquinas inferiores",
-                    "Sonido al bloquear", "Sonido al desbloquear", "Volumen", "Recorrido inicial", "Ayuda", "Actualizaciones", "Version", "Novedades", "Gestos", "Restablecer"]
-        case .media:
-            return ["Reproductor", "Fuente", "Navegador", "Spotify", "Music", "Boton izquierdo", "Favorito", "Aleatorio", "Repetir", "Pausar", "Ondas", "Sonido real", "Caratula animada", "Contenido explicito"]
-        case .weather: return ["Vista detallada", "Ubicacion precisa", "Temperatura", "Pronostico"]
-        case .assistants: return ["Claude Code", "Claude Desktop", "Codex", "Iconos", "Tokens", "Avisar cuando espera", "Avisar al terminar"]
-        case .notices: return ["Mensajes", "WhatsApp", "Avisos", "Duracion", "Al hacer clic", "Mostrar el mensaje al llegar", "Autoprevisualizar", "Foto", "Vista previa", "Abrir la app", "Ocultar el aviso de macOS"]
-        case .calls: return ["WhatsApp", "FaceTime", "iPhone", "Telefono", "Meet", "Teams", "Zoom", "Discord", "Skype", "Slack", "Navegador",
-                             "Llamada entrante", "Aceptar", "Rechazar", "Colgar", "Silenciar", "Microfono", "Camara", "Vibrar"]
-        case .activities: return ["Música", "Audífonos", "Parlantes", "Temporizadores", "Reloj", "Circulo", "Asistente", "Prioridad", "En la isla", "Mover", "Gesto", "Abrir la app", "Vibrar al terminar"]
-        case .sound: return ["Brillo", "Volumen", "Color de la cancion", "Etiqueta", "Icono", "Nombre", "Duracion", "Aviso de macOS",
-                             "Concentracion", "No molestar"]
-        case .devices: return ["Cargador", "Bateria", "Estilo", "Audifonos", "Salida de audio", "Modo de escucha", "Duracion", "Icono", "Animado en 3D"]
-        case .lockScreen: return ["Reproductor", "Pantalla de bloqueo", "Letra", "Caratula animada", "Efecto de profundidad", "Clima", "Baterias", "Concentracion",
-                                   "Mantener la pantalla encendida", "Apagar despues de", "Posicion", "Ajuste de la letra"]
+        case .general: return ["Abrir al iniciar sesion", "Icono en la barra de menu", "Vibracion", "Intensidad", "Recorrido inicial", "Ayuda", "Gestos", "Restablecer"]
+        case .updates: return ["Version", "Novedades", "Registro de cambios", "Buscar", "Instalar automaticamente", "Actualizacion automatica"]
+        case .island:
+            return ["Abrir con el mouse", "Demora", "Cerrar", "Esperar", "Pantalla", "Ocultar la app en uso", "Primer plano",
+                    "Ocultar en pantalla completa", "Ocultar en capturas", "Redondear las esquinas inferiores"]
         case .glass: return ["Estilo", "Claro", "Escarchado", "Nativo", "Tinte", "Caratula de vidrio", "Isla de vidrio", "Desenfocar el fondo"]
-        default: return []
+        case .activities: return ["Música", "Audífonos", "Parlantes", "Temporizadores", "Reloj", "Circulo", "Asistente", "Prioridad", "En la isla", "Mover", "Gesto", "Abrir la app", "Vibrar al terminar"]
+        case .media:
+            return ["Reproductor", "Reproduccion", "Fuente", "Apps", "Navegador", "Chrome", "Safari", "YouTube", "Video", "Spotify", "Music", "Boton izquierdo", "Favorito", "Aleatorio", "Repetir",
+                    "Pausar", "Ondas", "Sonido real", "Caratula animada", "Contenido explicito"]
+        case .weather: return ["Vista detallada", "Ubicacion precisa", "Temperatura", "Pronostico"]
+        case .shelf: return ["Estante", "Archivos", "Arrastrar", "Compartir", "Guardados", "Transcripciones"]
+        case .calendar: return ["Proxima reunion", "Cita", "Videollamada", "Entrar"]
+        case .notices: return ["Mensajes", "WhatsApp", "Avisos", "Duracion", "Al hacer clic", "Mostrar el mensaje al llegar", "Autoprevisualizar", "Foto", "Vista previa", "Abrir la app", "Ocultar el aviso de macOS"]
+        case .calls: return ["Transcribir", "Transcripción", "Idioma", "Notas", "WhatsApp", "FaceTime", "iPhone", "Telefono", "Meet", "Teams", "Zoom", "Discord", "Skype", "Slack", "Navegador",
+                             "Llamada entrante", "Aceptar", "Rechazar", "Colgar", "Silenciar", "Microfono", "Camara", "Compartir pantalla", "Vibrar", "Ondas"]
+        case .assistants: return ["Claude Code", "Claude Desktop", "Codex", "Grok", "Iconos", "Tokens", "Avisar cuando espera", "Avisar al terminar"]
+        case .sound: return ["Color de la cancion", "Etiqueta", "Icono", "Nombre", "Duracion", "Aviso de macOS", "Sonido", "Pantalla"]
+        case .devices: return ["Dispositivos", "Cargador", "Estilo", "Audifonos", "Parlantes", "Salida de audio", "Modo de escucha", "Duracion", "Icono", "Animado en 3D"]
+        case .focus: return ["No molestar", "Permitir", "Modo"]
+        case .lockScreen: return ["Reproductor", "Pantalla de bloqueo", "Letra", "Caratula animada", "Efecto de profundidad", "Clima", "Baterias", "Concentracion", "Mostrar la isla",
+                                   "Mantener la pantalla encendida", "Apagar despues de", "Posicion", "Ajuste de la letra", "Sonido al bloquear", "Sonido al desbloquear", "Volumen"]
         }
     }
 
@@ -83,11 +89,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 
     static let groups: [(String?, [SettingsSection])] = [
-        (nil, [.general]),
-        ("Actividades", [.media, .weather, .activities, .assistants, .notices, .calls]),
-        ("Isla", [.glass, .sound, .devices]),
-        ("Bloqueo", [.lockScreen]),
-        ("Muesca", [.phone])
+        (nil, [.general, .updates]),
+        ("Isla", [.island, .glass, .activities]),
+        ("Contenido", [.media, .weather, .shelf, .calendar]),
+        ("Avisos", [.notices, .calls, .assistants, .sound, .devices, .focus]),
+        ("Pantalla de bloqueo", [.lockScreen])
     ]
 }
 
@@ -98,7 +104,7 @@ final class SettingsSelection: ObservableObject {
 }
 
 enum SettingsWindow {
-    static func make(settings: Prefs, weather: WeatherService, media: NowPlaying, section: SettingsSection) -> NSWindow {
+    static func make(settings: Prefs, weather: WeatherService, media: NowPlaying, meetings: Meetings, shelf: FileShelf, selection: SettingsSelection) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsStyle.size),
                               styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
@@ -115,9 +121,7 @@ enum SettingsWindow {
         glass.material = .hudWindow
         glass.blendingMode = .behindWindow
         glass.state = .followsWindowActiveState
-        let selection = SettingsSelection()
-        selection.section = section
-        let host = NSHostingView(rootView: SettingsView(settings: settings, weather: weather, player: media, selection: selection))
+        let host = NSHostingView(rootView: SettingsView(settings: settings, weather: weather, player: media, meetings: meetings, shelf: shelf, selection: selection))
         host.sizingOptions = []
         host.frame = glass.bounds
         host.autoresizingMask = [.width, .height]
@@ -135,6 +139,8 @@ struct SettingsView: View {
     @ObservedObject var settings: Prefs
     @ObservedObject var weather: WeatherService
     let player: NowPlaying
+    @ObservedObject var meetings: Meetings
+    let shelf: FileShelf
     @ObservedObject var selection: SettingsSelection
 
     var body: some View {
@@ -169,20 +175,26 @@ struct SettingsView: View {
             .padding(.horizontal, 6)
             .padding(.bottom, 10)
 
+            ScrollView(showsIndicators: false) { list }
+        }
+        .padding(.top, 57)
+        .padding(.horizontal, 10)
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(SettingsSection.groups, id: \.1) { title, sections in
                 let visible = sections.filter { $0.matches(selection.query) }
                 if !visible.isEmpty {
                     if let title = title {
                         Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.28))
-                            .padding(.leading, 6).padding(.top, 13).padding(.bottom, 1)
+                            .padding(.leading, 6).padding(.top, 11).padding(.bottom, 1)
                     }
                     ForEach(visible) { row($0) }
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.top, 57)
-        .padding(.horizontal, 10)
+        .padding(.bottom, 14)
     }
 
     private func row(_ section: SettingsSection) -> some View {
@@ -198,13 +210,13 @@ struct SettingsView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 6)
-            .frame(height: 36)
+            .frame(height: 34)
             .background(.white.opacity(selection.section == section ? 0.1 : 0),
                         in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.vertical, 2)
+        .padding(.vertical, 1)
     }
 
     // MARK: Detalle
@@ -251,13 +263,11 @@ struct SettingsView: View {
         case .lockScreen: lockScreen
         case .assistants: assistants
         case .glass: glass
-        case .phone:
-            VStack(spacing: 10) {
-                Image(systemName: section.symbol).font(.system(size: 30)).foregroundStyle(.white.opacity(0.35))
-                Text("Todavía no está disponible").font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.5))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 180)
+        case .updates: UpdatesSettings(settings: settings)
+        case .island: island
+        case .shelf: ShelfSettings(settings: settings, shelf: shelf)
+        case .calendar: CalendarSettings(settings: settings, meetings: meetings)
+        case .focus: focus
         }
     }
 
@@ -275,10 +285,12 @@ struct SettingsView: View {
         Card {
             SwitchRow(title: "Abrir al iniciar sesión", isOn: Binding(
                 get: { settings.launchAtLogin }, set: { settings.launchAtLogin = $0 }))
+            RowDivider()
+            SwitchRow(title: "Icono en la barra de menú", isOn: $settings.menuBarIcon)
         }
-        GroupTitle("Comportamiento")
+        GroupTitle("Vibración")
         Card {
-            SwitchRow(title: "Vibración", isOn: $settings.hapticFeedback)
+            SwitchRow(title: "Vibrar con los gestos", isOn: $settings.hapticFeedback)
             if settings.hapticFeedback {
                 RowDivider()
                 MenuRow(title: "Intensidad", selection: $settings.hapticStrength,
@@ -286,45 +298,7 @@ struct SettingsView: View {
                     // Una muestra de la intensidad elegida.
                     .onChange(of: settings.hapticStrength) { _, strength in strength.play() }
             }
-            RowDivider()
-            SwitchRow(title: "Abrir con el mouse", isOn: $settings.expandOnHover)
-            if settings.expandOnHover {
-                RowDivider()
-                SliderRow(title: "Demora", value: $settings.hoverDelay, range: 0...1, step: 0.1,
-                          label: settings.hoverDelay == 0 ? "Al instante" : String(format: "%.1f s", settings.hoverDelay))
-            }
         }
-        GroupTitle("Pantalla")
-        Card {
-            MenuRow(title: "Pantalla", symbol: "display", selection: $settings.displayChoice,
-                    options: [(.all, "Todas"), (.builtIn, "Integrada"), (.main, "Principal")])
-        }
-        Caption("Elige en qué pantallas aparece la isla.")
-        GroupTitle("Visibilidad")
-        Card { SwitchRow(title: "Ocultar la app en uso", isOn: $settings.hideFrontApp) }
-        Caption("La isla cerrada no muestra la música, los mensajes, los temporizadores ni los asistentes de la app que tienes en primer plano. Vuelven al cambiar de app.")
-        Card {
-            SwitchRow(title: "Ocultar en pantalla completa", isOn: $settings.hideInFullscreen)
-            RowDivider()
-            SwitchRow(title: "Ocultar en capturas", isOn: $settings.hideFromCapture)
-            RowDivider()
-            SwitchRow(title: "Icono en la barra de menú", isOn: $settings.menuBarIcon)
-            RowDivider()
-            SwitchRow(title: "Redondear las esquinas inferiores", isOn: $settings.roundCorners)
-        }
-        Caption("Las esquinas se redondean solo en la pantalla con notch, y vuelven a ser rectas en pantalla completa.")
-        GroupTitle("Sonidos")
-        Card {
-            SwitchRow(title: "Sonido al bloquear", isOn: $settings.lockSound)
-            RowDivider()
-            SwitchRow(title: "Sonido al desbloquear", isOn: $settings.unlockSound)
-            RowDivider()
-            SliderRow(title: "Volumen", value: $settings.soundVolume, range: 0...1, step: 0.05,
-                      label: "\(Int((settings.soundVolume * 100).rounded()))%")
-        }
-        GroupTitle("Actualizaciones")
-        UpdatesCard(settings: settings)
-        Caption("La búsqueda consulta GitHub, una vez por día si es automática. Nada se instala solo.")
         GroupTitle("Ayuda")
         Card {
             HStack {
@@ -354,6 +328,40 @@ struct SettingsView: View {
     }
 
     @ViewBuilder
+    private var island: some View {
+        GroupTitle("Abrir y cerrar").padding(.top, -9)
+        Card {
+            SwitchRow(title: "Abrir con el mouse", isOn: $settings.expandOnHover)
+            if settings.expandOnHover {
+                RowDivider()
+                SliderRow(title: "Abrir tras", value: $settings.hoverDelay, range: 0...1, step: 0.1, label: delay(settings.hoverDelay))
+            }
+            RowDivider()
+            SliderRow(title: "Cerrar tras", value: $settings.closeDelay, range: 0...4, step: 0.5, label: delay(settings.closeDelay))
+        }
+        Caption("Al sacar el mouse, la isla abierta espera ese tiempo por si vuelves. Un clic en otro lado la cierra enseguida.")
+        GroupTitle("Dónde aparece")
+        Card {
+            MenuRow(title: "Pantalla", symbol: "display", selection: $settings.displayChoice,
+                    options: [(.all, "Todas"), (.builtIn, "Integrada"), (.main, "Principal")])
+        }
+        GroupTitle("Cuándo se oculta")
+        Card {
+            SwitchRow(title: "En pantalla completa", isOn: $settings.hideInFullscreen)
+            RowDivider()
+            SwitchRow(title: "En capturas de pantalla", isOn: $settings.hideFromCapture)
+            RowDivider()
+            SwitchRow(title: "Ocultar la app en uso", isOn: $settings.hideFrontApp)
+        }
+        Caption("Con «Ocultar la app en uso», la isla cerrada no muestra la música, los mensajes, los temporizadores ni los asistentes de la app que tienes en primer plano. Vuelven al cambiar de app.")
+        GroupTitle("Forma de la pantalla")
+        Card { SwitchRow(title: "Redondear las esquinas inferiores", isOn: $settings.roundCorners) }
+        Caption("Solo en la pantalla con notch. Vuelven a ser rectas en pantalla completa.")
+    }
+
+    private func delay(_ seconds: Double) -> String { seconds == 0 ? "Al instante" : String(format: "%.1f s", seconds) }
+
+    @ViewBuilder
     private var media: some View {
         Card { SwitchRow(title: "Reproductor", isOn: $settings.mediaPlayer) }.padding(.bottom, 7)
         Card {
@@ -371,7 +379,8 @@ struct SettingsView: View {
             .padding(.top, 14)
             .padding(.bottom, 10)
         }
-        Caption("Automática muestra lo que esté sonando, también en el navegador. Con Spotify o Music solo se muestra esa app.")
+        Caption("Automática muestra lo que esté sonando en las apps que elijas. Con Spotify o Music solo se muestra esa app.")
+        if settings.mediaPlayer && settings.musicSource == .auto { PlayersCard(settings: settings) }
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 RowLabel(title: "Botón izquierdo").padding(.top, 5)
@@ -478,8 +487,6 @@ struct SettingsView: View {
             SwitchRow(title: "Abrir la app al hacer clic", isOn: $settings.activityOpensApp)
             RowDivider()
             SwitchRow(title: "Vibrar al terminar", isOn: $settings.timerHaptics)
-            RowDivider()
-            SwitchRow(title: "Mostrar la isla con la Mac bloqueada", isOn: $settings.lockIsland)
         }
         Caption("Cuando un temporizador termina, el círculo late en rojo y el trackpad vibra hasta que lo descartes.")
     }
@@ -569,30 +576,40 @@ struct SettingsView: View {
     @ViewBuilder
     private var calls: some View {
         Card { SwitchRow(title: "Llamadas en la isla", isOn: $settings.calls) }
-        Caption("Función beta: viene apagada y puede fallar con algunas apps. Enciéndela para probarla.")
-        Caption("Mientras una app de llamadas usa el micrófono, la isla muestra la app y el tiempo. Funciona con WhatsApp, FaceTime, las llamadas del iPhone, Teams, Zoom, Discord, Slack, Webex, Telegram, Signal y Skype. No graba nada.")
+        Caption("Función beta: puede fallar con algunas apps. Mientras una app de llamadas usa el micrófono, la isla muestra la app y el tiempo. Funciona con WhatsApp, FaceTime, las llamadas del iPhone, Teams, Zoom, Discord, Slack, Webex, Telegram, Signal y Skype. No graba nada.")
         if settings.calls {
+            GroupTitle("Qué se detecta").padding(.top, -5)
             Card {
                 SwitchRow(title: "Llamadas en el navegador", symbol: "globe", isOn: $settings.callBrowsers)
                 RowDivider()
                 SwitchRow(title: "Otras apps que usan el micrófono", symbol: "mic.fill", isOn: $settings.callAnyApp)
             }
-            Caption("En el navegador, el título de la ventana dice si es Meet, Teams o Zoom. Con otras apps, cualquiera que grabe cuenta como llamada, salvo el dictado y Siri.")
+            Caption("En el navegador, la página dice si es Meet, Teams o Zoom, y la llamada aparece cuando ya entraste, no en la vista previa. Con otras apps, cualquiera que grabe cuenta como llamada, salvo el dictado y Siri.")
+            GroupTitle("Llamadas entrantes").padding(.top, -5)
             Card {
-                SwitchRow(title: "Llamadas entrantes", symbol: "phone.arrow.down.left.fill", isOn: $settings.callIncoming)
+                SwitchRow(title: "Mostrar en la isla", symbol: "phone.arrow.down.left.fill", isOn: $settings.callIncoming)
                 RowDivider()
                 SwitchRow(title: "Vibrar mientras suena", symbol: "iphone.radiowaves.left.and.right", isOn: $settings.callHaptics)
             }
-            Card { SwitchRow(title: "Ondas de la llamada", symbol: "waveform", isOn: $settings.callWaves) }
-            Caption("Verde cuando hablas tú y naranja cuando habla el otro lado. La primera llamada pide el permiso del micrófono y del sonido de la app. No graba nada.")
             Caption("Se reconocen por el aviso de la app, si trae botones para aceptar y rechazar, y la isla los pulsa por ti. Necesita el permiso de Accesibilidad. Si una app no los trae, un clic la abre.")
-            Caption("Con la isla abierta puedes silenciar el micrófono para todas las apps y colgar, si la app tiene un botón para hacerlo. Al terminar la llamada el micrófono vuelve a como estaba.")
+            GroupTitle("Durante la llamada").padding(.top, -5)
+            Card {
+                SwitchRow(title: "Ondas de la llamada", symbol: "waveform", isOn: $settings.callWaves)
+                RowDivider()
+                SwitchRow(title: "Botón de la cámara", symbol: "video.fill", isOn: $settings.callCamera)
+                RowDivider()
+                SwitchRow(title: "Botón de compartir pantalla", symbol: "rectangle.on.rectangle", isOn: $settings.callShare)
+            }
+            Caption("En las ondas, tu voz va en verde a la izquierda y la de los demás en naranja a la derecha. La primera llamada pide el permiso del micrófono y del sonido de la app. No graba nada.")
+            Caption("Los botones aparecen solo si la isla los encuentra en la app. En el navegador, la pestaña de la llamada tiene que estar a la vista. Necesita el permiso de Accesibilidad.")
+            Caption("Silenciar usa el botón de la app, y los demás lo ven. Si no lo encuentra, silencia el micrófono de la Mac para todas las apps. Al terminar la llamada el micrófono vuelve a como estaba.")
+            TranscriptSettings(settings: settings)
         }
     }
 
     @ViewBuilder
     private var sound: some View {
-        GroupTitle("Avisos").padding(.top, -9)
+        GroupTitle("Mostrar en la isla").padding(.top, -9)
         Card {
             SwitchRow(title: "Brillo", symbol: "display", isOn: $settings.brightnessOverlay)
             RowDivider()
@@ -608,7 +625,10 @@ struct SettingsView: View {
         Card { seconds("Duración", $settings.overlayDuration) }
         Card { SwitchRow(title: "Reemplazar el aviso de macOS", isOn: $settings.replaceSystemHUD) }
         Caption("Necesita el permiso de Accesibilidad.")
-        GroupTitle("Concentración")
+    }
+
+    @ViewBuilder
+    private var focus: some View {
         Card {
             SwitchRow(title: "Al cambiar el modo", symbol: "moon.fill", isOn: $settings.focusNotice)
         }
@@ -736,6 +756,17 @@ struct SettingsView: View {
             }
         }
         Caption("Experimental: usa una API privada de macOS.")
+        GroupTitle("Isla")
+        Card { SwitchRow(title: "Mostrar la isla con la Mac bloqueada", isOn: $settings.lockIsland) }
+        GroupTitle("Sonidos")
+        Card {
+            SwitchRow(title: "Al bloquear", isOn: $settings.lockSound)
+            RowDivider()
+            SwitchRow(title: "Al desbloquear", isOn: $settings.unlockSound)
+            RowDivider()
+            SliderRow(title: "Volumen", value: $settings.soundVolume, range: 0...1, step: 0.05,
+                      label: "\(Int((settings.soundVolume * 100).rounded()))%")
+        }
     }
 
     // MARK: Piezas

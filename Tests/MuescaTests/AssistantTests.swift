@@ -339,6 +339,8 @@ import Testing
             case .timer: return "timer"
             case .output: return "output"
             case .notice: return "notice"
+            case .shelf: return "shelf"
+            case .meeting: return "meeting"
             case .assistant(let turn, _, _): return "turn " + (turn.kind.isClaude ? "claude" : turn.id)
             case nil: return nil
             }

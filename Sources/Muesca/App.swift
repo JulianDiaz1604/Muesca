@@ -20,7 +20,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let weather = WeatherService()
     private let timers = ClockTimers()
     private let assistants = Assistants()
-    private lazy var model = IslandModel(settings: settings, media: media, weather: weather, timers: timers, assistants: assistants)
+    private let shelf = FileShelf(defaults: .standard, transcripts: TranscriptStore())
+    private let transcriber = Transcriber()
+    private let meetings = Meetings()
+    private lazy var model = IslandModel(settings: settings, media: media, weather: weather, timers: timers, assistants: assistants, shelf: shelf, meetings: meetings, transcriber: transcriber)
     private lazy var island = IslandGroup(model: model)
     private let corners = ScreenCorners()
     private lazy var monitors = SystemMonitors(model: model)
@@ -31,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
-    private var firstSection = SettingsSection.general
+    private let settingsSelection = SettingsSelection()
     private var bag = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -50,6 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &bag)
         settings.$mediaPlayer.combineLatest(settings.$musicSource)
             .sink { [weak self] on, source in self?.media.source = on ? source : nil }
+            .store(in: &bag)
+
+        settings.$hiddenPlayers
+            .sink { [weak self] in self?.media.hidden = $0 }
             .store(in: &bag)
 
         settings.$weather.combineLatest(settings.$weatherPrecise)
@@ -89,6 +96,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.$noticeContacts.dropFirst().filter { $0 && !ContactPhoto.allowed }
             .sink { _ in ContactPhoto.ask() }
             .store(in: &bag)
+        settings.$meetings.removeDuplicates()
+            .sink { [weak self] in self?.meetings.enabled = $0 }
+            .store(in: &bag)
+        // Como con Contactos: el permiso se pide al encenderlo, no en cada inicio.
+        settings.$meetings.removeDuplicates().dropFirst().filter { $0 }
+            .sink { [weak self] _ in self?.meetings.ask() }
+            .store(in: &bag)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .sink { [weak self] _ in self?.meetings.recheck() }
+            .store(in: &bag)
         settings.$hideSystemNotices
             .sink { [weak self] in self?.model.notices.hidesBanners = $0 }
             .store(in: &bag)
@@ -107,6 +124,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &bag)
         settings.$calls.removeDuplicates()
             .sink { [weak self] in self?.model.calls.enabled = $0 }
+            .store(in: &bag)
+        transcriber.onSaved = { [weak self] url in
+            self?.shelf.add([url])
+            self?.model.show(HUD(symbol: TranscriptLook.symbol, detail: "En el portapapeles"), in: .overlays, for: 4)
+        }
+        transcriber.onProblem = { [weak self] message in
+            if message == Transcriber.nothing {
+                // Con la pagina de la llamada abierta ya se lee ahi.
+                guard let model = self?.model, !(model.expanded && model.visiblePage == .call) else { return }
+                model.show(HUD(symbol: TranscriptLook.symbol, detail: "No se guardó"), in: .overlays, for: 6)
+            } else {
+                TranscriptExport.warn("Transcripción de la llamada", message)
+            }
+        }
+        transcriber.onSettings = { [weak self] in
+            self?.model.close()
+            self?.settingsSelection.query = ""
+            self?.settingsSelection.section = .calls
+            self?.openSettings()
+        }
+        transcriber.follow(model.calls, settings)
+        // Sin isla a la vista no hay como saber que se transcribe.
+        model.$hidden.filter { $0 }
+            .sink { [weak self] _ in self?.transcriber.leave() }
             .store(in: &bag)
         // Las ondas escuchan solo durante una llamada en curso, y sueltan el microfono al terminar.
         model.calls.$call.combineLatest(settings.$calls, settings.$callWaves)
@@ -142,7 +183,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Updates.shared.onFound = { [weak self] in
             self?.model.show(HUD(symbol: "arrow.down.circle.fill", detail: "v\($0)"), in: .overlays, for: 5)
         }
+        Updates.shared.showNews = { [weak self] in
+            self?.settingsSelection.section = .updates
+            self?.openSettings()
+            self?.settingsWindow?.orderFrontRegardless()
+        }
+        Updates.shared.onInstallsAlone = { [weak self] on in
+            if self?.settings.installUpdates != on { self?.settings.installUpdates = on }
+        }
+        Updates.shared.interrupts = { [weak self] in
+            guard let self = self else { return true }
+            return self.model.locked || self.model.calls.call != nil || NSScreen.main.map(Fullscreen.active) == true
+        }
+        Updates.shared.busy = { [weak self] in
+            guard let self = self else { return true }
+            return self.model.expanded || self.model.calls.call != nil || self.transcriber.state != .off || self.settingsWindow?.isVisible == true
+        }
         Updates.shared.start()
+        settings.$installUpdates.removeDuplicates()
+            .sink { Updates.shared.setInstallsAlone($0) }
+            .store(in: &bag)
         settings.$autoUpdates.removeDuplicates()
             .sink { Updates.shared.setAutomatic($0) }
             .store(in: &bag)
@@ -152,6 +212,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &bag)
 
         MotionArtwork.cleanUp()
+        shelf.purge()
+        // Las transcripciones vencen aunque Muesca quede abierta. La hora de sobra es por si la Mac duerme.
+        shelf.expireTranscripts(days: settings.transcriptDays)
+        shelf.adoptTranscripts()
+        Timer.publish(every: 3600, tolerance: 300, on: .main, in: .common).autoconnect().map { _ in () }
+            .merge(with: workspace.publisher(for: NSWorkspace.didWakeNotification).map { _ in () })
+            .sink { [weak self] in self.map { $0.shelf.expireTranscripts(days: $0.settings.transcriptDays) } }
+            .store(in: &bag)
         island.start()
         corners.start(settings)
         media.start()
@@ -178,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Para revisar Ajustes sin buscar el icono: open Muesca.app --args --settings sound
         let arguments = CommandLine.arguments
         if let index = arguments.firstIndex(of: "--settings") {
-            firstSection = arguments.dropFirst(index + 1).first.flatMap(SettingsSection.init(rawValue:)) ?? .general
+            settingsSelection.section = arguments.dropFirst(index + 1).first.flatMap(SettingsSection.init(rawValue:)) ?? .general
             openSettings()
         }
     }
@@ -186,6 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Una llamada silenciada desde la isla no queda silenciada al cerrar Muesca.
     func applicationWillTerminate(_ notification: Notification) {
         model.calls.release()
+        transcriber.quit()
     }
 
     /// Con el icono oculto, abrir la app otra vez es la forma de llegar a Ajustes.
@@ -199,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
-        if settingsWindow == nil { settingsWindow = SettingsWindow.make(settings: settings, weather: weather, media: media, section: firstSection) }
+        if settingsWindow == nil { settingsWindow = SettingsWindow.make(settings: settings, weather: weather, media: media, meetings: meetings, shelf: shelf, selection: settingsSelection) }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }

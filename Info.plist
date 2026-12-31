@@ -2,26 +2,30 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key><string>es</string>
+    <key>CFBundleLocalizations</key><array><string>es</string></array>
     <key>CFBundleExecutable</key><string>Muesca</string>
     <key>CFBundleIdentifier</key><string>local.muesca.app</string>
     <key>CFBundleName</key><string>Muesca</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.2.5-beta</string>
-    <key>CFBundleVersion</key><string>7</string>
+    <key>CFBundleShortVersionString</key><string>0.3.0-beta</string>
+    <key>CFBundleVersion</key><string>8</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>SUFeedURL</key><string>https://raw.githubusercontent.com/JulianDiaz1604/Muesca/main/appcast.xml</string>
     <key>SUPublicEDKey</key><string>xhcA1qcSevlVZNpETYo+G7IMhoCf5QosHYfoodhGVMo=</string>
     <key>SUEnableAutomaticChecks</key><true/>
-    <key>SUAllowsAutomaticUpdates</key><false/>
+    <key>SUAllowsAutomaticUpdates</key><true/>
     <key>SUScheduledCheckInterval</key><integer>21600</integer>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Muesca usa tu calendario para mostrar tu próxima reunión y su enlace. No lo modifica ni lo comparte.</string>
     <key>NSContactsUsageDescription</key>
     <string>Muesca usa tus contactos para mostrar la foto de quien te escribe.</string>
     <key>NSLocationUsageDescription</key><string>Muesca usa tu ubicacion para mostrar el clima de donde estas.</string>
     <key>NSLocationWhenInUseUsageDescription</key><string>Muesca usa tu ubicacion para mostrar el clima de donde estas.</string>
-    <key>NSAudioCaptureUsageDescription</key><string>Muesca usa el sonido de la app de musica para mover las ondas. No lo graba ni lo guarda.</string>
-    <key>NSMicrophoneUsageDescription</key><string>Muesca usa el micrófono para mover las ondas mientras estás en una llamada. No lo graba ni lo guarda.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Muesca usa esto para mostrar y controlar la musica de Music y Spotify.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>Muesca usa el sonido de la app de musica o de la llamada para mover las ondas y, si lo pides, para transcribir la llamada. No guarda el audio.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Muesca usa el micrófono para mover las ondas mientras estás en una llamada y, si lo pides, para transcribir lo que dices. No guarda el audio.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Muesca usa esto para mostrar y controlar la musica de Music y Spotify, y para guardar en Notas una transcripción cuando lo pides.</string>
 </dict>
 </plist>
