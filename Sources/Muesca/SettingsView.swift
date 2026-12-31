@@ -63,7 +63,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .notices: return ["Mensajes", "WhatsApp", "Avisos", "Duracion", "Al hacer clic", "Mostrar el mensaje al llegar", "Autoprevisualizar", "Foto", "Vista previa", "Abrir la app", "Ocultar el aviso de macOS"]
         case .calls: return ["WhatsApp", "FaceTime", "iPhone", "Telefono", "Meet", "Teams", "Zoom", "Discord", "Skype", "Slack", "Navegador",
                              "Llamada entrante", "Aceptar", "Rechazar", "Colgar", "Silenciar", "Microfono", "Camara", "Vibrar"]
-        case .activities: return ["Música", "Audífonos", "Parlantes", "Temporizadores", "Reloj", "Circulo", "Asistente", "Prioridad", "En la isla", "Mover", "Gesto", "Abrir la app", "Vibrar al terminar", "Estante de archivos", "Arrastrar", "Compartir"]
+        case .activities: return ["Música", "Audífonos", "Parlantes", "Temporizadores", "Reloj", "Circulo", "Asistente", "Prioridad", "En la isla", "Mover", "Gesto", "Abrir la app", "Vibrar al terminar", "Estante de archivos", "Arrastrar", "Compartir",
+                                   "Proxima reunion", "Calendario", "Cita", "Videollamada", "Entrar"]
         case .sound: return ["Brillo", "Volumen", "Color de la cancion", "Etiqueta", "Icono", "Nombre", "Duracion", "Aviso de macOS",
                              "Concentracion", "No molestar"]
         case .devices: return ["Cargador", "Bateria", "Estilo", "Audifonos", "Salida de audio", "Modo de escucha", "Duracion", "Icono", "Animado en 3D"]
@@ -98,7 +99,7 @@ final class SettingsSelection: ObservableObject {
 }
 
 enum SettingsWindow {
-    static func make(settings: Prefs, weather: WeatherService, media: NowPlaying, section: SettingsSection) -> NSWindow {
+    static func make(settings: Prefs, weather: WeatherService, media: NowPlaying, meetings: Meetings, section: SettingsSection) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsStyle.size),
                               styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
@@ -117,7 +118,7 @@ enum SettingsWindow {
         glass.state = .followsWindowActiveState
         let selection = SettingsSelection()
         selection.section = section
-        let host = NSHostingView(rootView: SettingsView(settings: settings, weather: weather, player: media, selection: selection))
+        let host = NSHostingView(rootView: SettingsView(settings: settings, weather: weather, player: media, meetings: meetings, selection: selection))
         host.sizingOptions = []
         host.frame = glass.bounds
         host.autoresizingMask = [.width, .height]
@@ -135,6 +136,7 @@ struct SettingsView: View {
     @ObservedObject var settings: Prefs
     @ObservedObject var weather: WeatherService
     let player: NowPlaying
+    @ObservedObject var meetings: Meetings
     @ObservedObject var selection: SettingsSelection
 
     var body: some View {
@@ -484,7 +486,37 @@ struct SettingsView: View {
         Caption("Cuando un temporizador termina, el círculo late en rojo y el trackpad vibra hasta que lo descartes.")
         GroupTitle("Estante").padding(.top, -5)
         Card { SwitchRow(title: "Estante de archivos", symbol: "tray.fill", isOn: $settings.shelf) }
-        Caption("Arrastra archivos a la isla para dejarlos a mano mientras cambias de app, y sácalos arrastrando. Los originales no se mueven de su lugar.")
+        Caption("Arrastra archivos a la isla para dejarlos a mano mientras cambias de app, y sácalos arrastrando. Mientras están en el estante, los originales siguen en su lugar.")
+        GroupTitle("Calendario").padding(.top, -5)
+        Card {
+            SwitchRow(title: "Próxima reunión", symbol: "calendar", isOn: $settings.meetings)
+            if settings.meetings && meetings.access != .allowed {
+                RowDivider()
+                calendarAccess
+            }
+        }
+        Caption("Muestra la hora, el título y el enlace de tu siguiente cita, y desde 10 minutos antes avisa al costado de la isla. Al encenderlo, macOS pide permiso para leer el calendario. Los datos no salen de tu Mac.")
+    }
+
+    /// Falta el permiso. macOS solo pregunta una vez: despues se cambia en Ajustes del Sistema.
+    private var calendarAccess: some View {
+        let denied = meetings.access == .denied
+        return HStack(spacing: 12) {
+            Text(denied ? "macOS no permite leer el calendario. Dale a Muesca acceso completo en Privacidad y seguridad, Calendarios." : "Falta el permiso para leer el calendario.")
+                .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button(denied ? "Abrir Ajustes" : "Permitir") {
+                guard denied, let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") else { return meetings.ask() }
+                NSWorkspace.shared.open(pane)
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 13, weight: .medium))
+            .padding(.horizontal, 12).frame(height: 26)
+            .background(.white.opacity(0.12), in: Capsule())
+            .fixedSize()
+        }
+        .padding(.vertical, 12)
     }
 
     private static let sampleTimer = BallItem.timer(ClockTimer(id: "muestra", duration: 60, state: .paused(remaining: 42)))

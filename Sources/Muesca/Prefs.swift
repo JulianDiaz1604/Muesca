@@ -233,6 +233,9 @@ final class Prefs: ObservableObject {
     /// Estante de archivos: se arrastran a la isla y se sacan despues.
     @Published var shelf = Prefs.value("shelf", true) { didSet { Self.save(shelf, "shelf") } }
 
+    /// Proxima cita del calendario. Viene apagada porque necesita permiso.
+    @Published var meetings = Prefs.value("meetings", false) { didSet { Self.save(meetings, "meetings") } }
+
     // Asistentes de codigo
     @Published var assistants = Prefs.value("assistants", true) { didSet { Self.save(assistants, "assistants") } }
     @Published var claudeActivity = Prefs.value("claudeActivity", true) { didSet { Self.save(claudeActivity, "claudeActivity") } }
@@ -347,6 +350,7 @@ final class Prefs: ObservableObject {
         musicActivity = true
         outputActivity = true
         shelf = true
+        meetings = false
         assistants = true
         claudeActivity = true
         codexActivity = true

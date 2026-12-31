@@ -137,6 +137,8 @@ enum IslandPage {
     case call
     /// Los archivos del estante.
     case shelf
+    /// La proxima cita del calendario.
+    case meeting
 }
 
 /// Por que la isla no se cierra aunque el mouse se aleje.
@@ -152,6 +154,7 @@ final class IslandModel: ObservableObject {
     let notices: Notices
     let calls: Calls
     let shelf: FileShelf
+    let meetings: Meetings
     /// La fila del estante en esta isla.
     let strip = ShelfStrip()
 
@@ -199,7 +202,8 @@ final class IslandModel: ObservableObject {
 
     init(settings: Prefs, media: NowPlaying, weather: WeatherService = WeatherService(),
          timers: ClockTimers = ClockTimers(), assistants: Assistants = Assistants(), motion: MotionArtwork = MotionArtwork(),
-         notices: Notices = Notices(), calls: Calls = Calls(), shelf: FileShelf = FileShelf()) {
+         notices: Notices = Notices(), calls: Calls = Calls(), shelf: FileShelf = FileShelf(),
+         meetings: Meetings = Meetings()) {
         self.settings = settings
         self.media = media
         self.weather = weather
@@ -209,8 +213,10 @@ final class IslandModel: ObservableObject {
         self.notices = notices
         self.calls = calls
         self.shelf = shelf
+        self.meetings = meetings
         for publisher in [settings.objectWillChange, media.objectWillChange, weather.objectWillChange,
-                          timers.objectWillChange, assistants.objectWillChange, notices.objectWillChange, calls.objectWillChange, shelf.objectWillChange] {
+                          timers.objectWillChange, assistants.objectWillChange, notices.objectWillChange, calls.objectWillChange, shelf.objectWillChange,
+                          meetings.objectWillChange] {
             publisher
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -250,7 +256,7 @@ final class IslandModel: ObservableObject {
 
     /// Isla de otra pantalla: muestra los mismos avisos que la primera, pero se abre por su cuenta.
     convenience init(mirroring first: IslandModel) {
-        self.init(settings: first.settings, media: first.media, weather: first.weather, timers: first.timers, assistants: first.assistants, motion: first.motion, notices: first.notices, calls: first.calls, shelf: first.shelf)
+        self.init(settings: first.settings, media: first.media, weather: first.weather, timers: first.timers, assistants: first.assistants, motion: first.motion, notices: first.notices, calls: first.calls, shelf: first.shelf, meetings: first.meetings)
         first.$hud.sink { [weak self] in self?.hud = $0 }.store(in: &bag)
         first.$output.sink { [weak self] in self?.output = $0 }.store(in: &bag)
         first.$focus.sink { [weak self] in self?.focus = $0 }.store(in: &bag)
@@ -428,7 +434,7 @@ final class IslandModel: ObservableObject {
     var noticeTop: CGFloat { hasNotch ? notchSize.height + 6 : 14 }
 
     /// Sin notch y sin nada que mostrar, no hay isla.
-    var visible: Bool { hasNotch || state != .idle || notice != nil || filesNear || showsShelf }
+    var visible: Bool { hasNotch || state != .idle || notice != nil || filesNear || showsShelf || imminentMeeting != nil }
 
     var unit: CGFloat { hasNotch ? 1 : notchSize.height / BallLayout.size }
     /// Icons in the capsule, a bit larger than the rest of its content.
@@ -447,9 +453,18 @@ final class IslandModel: ObservableObject {
     func ball(_ side: BallSide) -> BallItem? {
         if side == .left, let notice = notice { return .notice(notice) }
         if let item = activityBall(side) { return item }
+        if side == meetingSide, let meeting = imminentMeeting {
+            return .meeting(minutes: meeting.minutesLeft(meetings.now), video: meeting.link?.service != nil)
+        }
         // El estante espera en la izquierda, si nadie mas la usa.
         guard side == .left, showsShelf, !expanded, tour == nil, ringingCall == nil else { return nil }
         return .shelf(count: shelf.items.count)
+    }
+
+    /// Costado del aviso de una cita: la derecha si esta libre, asi el estante conserva la izquierda.
+    private var meetingSide: BallSide? {
+        guard imminentMeeting != nil, !expanded, tour == nil, ringingCall == nil else { return nil }
+        return [BallSide.right, .left].first { activityBall($0) == nil }
     }
 
     private func activityBall(_ side: BallSide) -> BallItem? {
@@ -526,10 +541,14 @@ final class IslandModel: ObservableObject {
             showShelf()
             return haptic()
         }
+        if case .meeting = item {
+            showMeeting()
+            return haptic()
+        }
         if case .assistant(let turn, _, let showsWaiting) = item, turn.waiting, showsWaiting { return showQuestion() }
         guard settings.activityOpensApp else { return }
         switch item {
-        case .notice, .shelf: return
+        case .notice, .shelf, .meeting: return
         case .assistant(let turn, _, _):
             guard let app = turn.app else { return }
             AppLauncher.open(app)
@@ -700,6 +719,41 @@ final class IslandModel: ObservableObject {
 
     func shareFiles(_ files: [URL]) { strip.view?.share(files) }
 
+    // MARK: Proxima reunion
+
+    /// Las citas son privadas: con la Mac bloqueada no se ven.
+    private var showsMeetings: Bool { settings.meetings && !locked }
+
+    /// La que avisa al costado.
+    private var imminentMeeting: Meeting? { showsMeetings ? meetings.imminent : nil }
+
+    /// La que se ve en la isla abierta: la misma que avisa, si hay una.
+    var nextMeeting: Meeting? { showsMeetings ? meetings.imminent ?? meetings.current : nil }
+
+    /// Abre el enlace con la app que le toca. Las pruebas lo cambian.
+    var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    var openCalendar: () -> Void = { AppLauncher.open("com.apple.iCal") }
+
+    private func showMeeting() {
+        hovering = false
+        hoveredBall = nil
+        page = .meeting
+        expanded = true
+    }
+
+    /// El boton de la pagina.
+    func enterMeeting() {
+        guard let meeting = nextMeeting else { return }
+        close()
+        if let link = meeting.link {
+            meetings.join(meeting.id)
+            openLink(link.url)
+        } else {
+            openCalendar()
+        }
+        haptic()
+    }
+
     // MARK: Llamadas
 
     func acceptCall() {
@@ -748,8 +802,9 @@ final class IslandModel: ObservableObject {
         hoveredBall = nil
         // Sin musica, la isla abre en el clima. Durante una llamada, en la llamada.
         // Con archivos en el estante abre ahi: es lo que se vino a buscar.
-        page = activeCall != nil ? .call : showsShelf ? .shelf : settings.weather && (media.track == nil || !settings.mediaPlayer) ? .weather : .music
+        page = activeCall != nil ? .call : imminentMeeting != nil ? .meeting : showsShelf ? .shelf : settings.weather && (media.track == nil || !settings.mediaPlayer) ? .weather : .music
         if page == .weather { weather.refreshIfOld() }
+        if settings.meetings { meetings.refreshIfOld() }
         expanded = true
         haptic()
         learned(.open)
@@ -810,6 +865,7 @@ final class IslandModel: ObservableObject {
         if settings.mediaPlayer || !settings.weather { pages.append(.music) }
         if settings.weather { pages.append(.weather) }
         if showsShelf || visiblePage == .shelf { pages.append(.shelf) }
+        if nextMeeting != nil { pages.append(.meeting) }
         return pages
     }
 
@@ -817,7 +873,7 @@ final class IslandModel: ObservableObject {
     private func flipPage(forward: Bool) {
         let pages = self.pages
         guard pages.count > 1 else { return }
-        let index = pages.firstIndex(of: page).map { ($0 + (forward ? 1 : pages.count - 1)) % pages.count }
+        let index = pages.firstIndex(of: visiblePage).map { ($0 + (forward ? 1 : pages.count - 1)) % pages.count }
         page = pages[index ?? 0]
         if page == .weather { weather.refreshIfOld() }
         haptic()
@@ -829,6 +885,7 @@ final class IslandModel: ObservableObject {
         if page == .notice { return notices.last != nil && !locked ? .notice : .music }
         if page == .question { return asking != nil && !locked ? .question : .music }
         if page == .call { return activeCall != nil ? .call : .music }
+        if page == .meeting { return nextMeeting != nil ? .meeting : .music }
         if page == .shelf { return settings.shelf && !locked ? .shelf : .music }
         return settings.weather ? page : .music
     }

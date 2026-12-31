@@ -21,7 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let timers = ClockTimers()
     private let assistants = Assistants()
     private let shelf = FileShelf(defaults: .standard)
-    private lazy var model = IslandModel(settings: settings, media: media, weather: weather, timers: timers, assistants: assistants, shelf: shelf)
+    private let meetings = Meetings()
+    private lazy var model = IslandModel(settings: settings, media: media, weather: weather, timers: timers, assistants: assistants, shelf: shelf, meetings: meetings)
     private lazy var island = IslandGroup(model: model)
     private let corners = ScreenCorners()
     private lazy var monitors = SystemMonitors(model: model)
@@ -89,6 +90,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // macOS pide el permiso solo al encenderlo en Ajustes, no en cada inicio.
         settings.$noticeContacts.dropFirst().filter { $0 && !ContactPhoto.allowed }
             .sink { _ in ContactPhoto.ask() }
+            .store(in: &bag)
+        settings.$meetings.removeDuplicates()
+            .sink { [weak self] in self?.meetings.enabled = $0 }
+            .store(in: &bag)
+        // Como con Contactos: el permiso se pide al encenderlo, no en cada inicio.
+        settings.$meetings.dropFirst().removeDuplicates().filter { $0 }
+            .sink { [weak self] _ in self?.meetings.ask() }
+            .store(in: &bag)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .sink { [weak self] _ in self?.meetings.recheck() }
             .store(in: &bag)
         settings.$hideSystemNotices
             .sink { [weak self] in self?.model.notices.hidesBanners = $0 }
@@ -201,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
-        if settingsWindow == nil { settingsWindow = SettingsWindow.make(settings: settings, weather: weather, media: media, section: firstSection) }
+        if settingsWindow == nil { settingsWindow = SettingsWindow.make(settings: settings, weather: weather, media: media, meetings: meetings, section: firstSection) }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }

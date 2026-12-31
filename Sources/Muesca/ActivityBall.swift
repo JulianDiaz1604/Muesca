@@ -13,6 +13,8 @@ enum BallItem: Equatable {
     case assistant(AssistantTurn, icon: AssistantIconStyle?, showsWaiting: Bool)
     /// Hay archivos en el estante.
     case shelf(count: Int)
+    /// Una cita esta por empezar. Cero minutos es ahora.
+    case meeting(minutes: Int, video: Bool)
 
     /// El temporizador y las notificaciones van en un circulo; el resto, en una capsula.
     /// Agent and notification icons grow in the capsule; music and timers keep their size.
@@ -27,6 +29,7 @@ enum BallItem: Equatable {
         switch self {
         case .timer, .notice: return BallLayout.size
         case .music, .output, .assistant, .shelf: return 43
+        case .meeting: return 72
         }
     }
 }
@@ -169,6 +172,7 @@ struct ActivityBall: View {
         case .timer(let timer): TimerRing(timer: timer, now: now, running: shown)
         case .music: Artwork(image: artwork, size: 22)
         case .shelf(let count): ShelfCount(count: count)
+        case .meeting(let minutes, let video): MeetingCountdown(minutes: minutes, video: video)
         case .notice(let notice):
             NoticeIcon(notice: notice, size: 24)
                 .accessibilityLabel("Notificación de \(AppIcon.name(notice.app))")

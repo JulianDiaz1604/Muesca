@@ -168,6 +168,13 @@ final class MicWatch {
     private var block: AudioObjectPropertyListenerBlock?
     private var listBlock: AudioObjectPropertyListenerBlock?
     private static let selectors = [kAudioProcessPropertyIsRunningInput, kAudioProcessPropertyIsRunningOutput]
+    /// Core Audio no siempre avisa, y una llamada llego a verse mas de un minuto tarde: tambien se mira cada tanto.
+    private let interval: TimeInterval
+    private var timer: Timer?
+
+    init(interval: TimeInterval = 3) { self.interval = interval }
+
+    deinit { timer?.invalidate() }
 
     var enabled = false {
         didSet {
@@ -187,9 +194,15 @@ final class MicWatch {
         listBlock = list
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &listAddress, .main, list)
         refresh()
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in self?.onChange?() }
+        timer.tolerance = interval / 3
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     private func stop() {
+        timer?.invalidate()
+        timer = nil
         if let list = listBlock { AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &listAddress, .main, list) }
         listening.forEach(forget)
         listening = []

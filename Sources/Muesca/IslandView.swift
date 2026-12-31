@@ -163,6 +163,12 @@ struct IslandView: View {
                     ShelfView(shelf: model.shelf, strip: model.strip, model: model, width: size.width - (model.hasNotch ? 36 : 44))
                         .padding(.top, model.hasNotch ? model.notchSize.height + 5 : 24)
                         .transition(.asymmetric(insertion: Self.enter, removal: Self.leave))
+                } else if model.visiblePage == .meeting, let meeting = model.nextMeeting {
+                    MeetingView(meeting: meeting, now: model.still ? model.meetings.now : nil, enter: model.enterMeeting)
+                        .padding(.top, model.hasNotch ? model.notchSize.height + 9 : 24)
+                        .padding(.horizontal, model.hasNotch ? 20 : 28)
+                        .padding(.bottom, model.hasNotch ? 16 : 22)
+                        .transition(.asymmetric(insertion: Self.enter, removal: Self.leave))
                 } else if model.visiblePage == .question, let turn = model.asking {
                     QuestionView(turn: turn, icon: model.settings.icon(turn.kind), open: model.answerInApp)
                         .padding(.top, model.noticeTop)

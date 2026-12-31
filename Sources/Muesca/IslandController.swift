@@ -234,6 +234,7 @@ final class IslandController {
         let ball = visible ? ballUnderMouse : nil
         let inside = visible && islandRect.contains(NSEvent.mouseLocation) || ball != nil
             || model.expanded && [.notice, .question, .shelf].contains(model.visiblePage) && noticeSpot.contains(NSEvent.mouseLocation)
+            || model.expanded && model.visiblePage == .meeting && noticeSpot.contains(NSEvent.mouseLocation)
         captureMouse(inside)
         model.pointerInside = inside
         let hovering = inside && ball == nil && !model.expanded

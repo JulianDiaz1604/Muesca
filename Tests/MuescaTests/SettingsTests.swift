@@ -39,7 +39,7 @@ func testPrefs() -> Prefs {
         prefs.labelStyle = .name; prefs.overlayDuration = 9; prefs.replaceSystemHUD = true; prefs.chargerNotice = false
         prefs.batteryDuration = 9; prefs.accessoryNotice = false; prefs.outputNotice = false; prefs.accessoryDuration = 9
         prefs.activities = false; prefs.timerActivity = false; prefs.activityOpensApp = false; prefs.timerHaptics = false
-        prefs.musicActivity = false; prefs.outputActivity = false; prefs.shelf = false; prefs.assistants = false; prefs.claudeActivity = false; prefs.codexActivity = false; prefs.grokActivity = false; prefs.desktopActivity = false; prefs.assistantWaiting = false
+        prefs.musicActivity = false; prefs.outputActivity = false; prefs.shelf = false; prefs.meetings = true; prefs.assistants = false; prefs.claudeActivity = false; prefs.codexActivity = false; prefs.grokActivity = false; prefs.desktopActivity = false; prefs.assistantWaiting = false
         prefs.codeIcon = .robot; prefs.desktopIcon = .robot; prefs.assistantTokens = false; prefs.assistantDone = false
         prefs.weather = false; prefs.weatherDetailed = true; prefs.weatherPrecise = true
         prefs.glassStyle = .native; prefs.glassArtwork = true; prefs.lockTint = 1; prefs.islandTint = 1; prefs.islandGlass = false; prefs.islandBlur = false
@@ -65,7 +65,7 @@ func testPrefs() -> Prefs {
                      "lockLyrics", "lockMotion", "lyricsOffset", "lockDepth", "lockWidgets", "lockFocus", "lockAwake", "lockAwakeMinutes", "lockPosition", "lockIsland",
                      "glassStyle", "glassArtwork", "lockTint", "islandTint", "islandGlass", "islandBlur",
                      "weather", "weatherDetailed", "weatherPrecise", "activities", "timerActivity", "activityOpensApp", "timerHaptics",
-                     "musicActivity", "outputActivity", "shelf", "assistants", "claudeActivity", "codexActivity", "grokActivity", "desktopActivity", "assistantWaiting", "codeIcon", "desktopIcon", "assistantTokens", "assistantDone",
+                     "musicActivity", "outputActivity", "shelf", "meetings", "assistants", "claudeActivity", "codexActivity", "grokActivity", "desktopActivity", "assistantWaiting", "codeIcon", "desktopIcon", "assistantTokens", "assistantDone",
                      "focusNotice", "listeningNotice", "focusAllowsBattery", "focusAllowsAccessories", "focusAllowsOverlays", "batteryStyle",
                      "calls", "callIncoming", "callBrowsers", "callAnyApp", "callHaptics", "callWaves"]
         return Dictionary(uniqueKeysWithValues: known.compactMap { key in

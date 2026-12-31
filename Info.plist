@@ -16,6 +16,8 @@
     <key>SUEnableAutomaticChecks</key><true/>
     <key>SUAllowsAutomaticUpdates</key><false/>
     <key>SUScheduledCheckInterval</key><integer>21600</integer>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Muesca usa tu calendario para mostrar tu próxima reunión y su enlace. No lo modifica ni lo comparte.</string>
     <key>NSContactsUsageDescription</key>
     <string>Muesca usa tus contactos para mostrar la foto de quien te escribe.</string>
     <key>NSLocationUsageDescription</key><string>Muesca usa tu ubicacion para mostrar el clima de donde estas.</string>
