@@ -31,10 +31,10 @@ func testPrefs() -> Prefs {
 
     @Test func resetRestoresEveryDefault() {
         let prefs = testPrefs()
-        prefs.hapticFeedback = false; prefs.hapticStrength = .hard; prefs.expandOnHover = true; prefs.hoverDelay = 1
+        prefs.hapticFeedback = false; prefs.hapticStrength = .hard; prefs.expandOnHover = true; prefs.hoverDelay = 1; prefs.closeDelay = 3
         prefs.displayChoice = .main; prefs.hideInFullscreen = false; prefs.hideFrontApp = true; prefs.hideFromCapture = true; prefs.menuBarIcon = false
         prefs.lockSound = true; prefs.unlockSound = true; prefs.soundVolume = 0.2; prefs.mediaPlayer = false
-        prefs.musicSource = .music; prefs.leftButton = .none; prefs.favoriteMatchesSong = true; prefs.collapseOnPause = false; prefs.liveWaves = true; prefs.islandMotion = false; prefs.notices = false; prefs.noticeSeconds = 7; prefs.noticeTap = .open; prefs.noticeAutoPreview = true; prefs.activityOrder = ActivityOrder([.timer, .music]); prefs.noticeContacts = true; prefs.hideSystemNotices = true; prefs.autoUpdates = false; prefs.roundCorners = true; prefs.headphones3D = false; prefs.playerHeadphones3D = true; prefs.explicitBadge = false; prefs.explicitMatchesSong = true
+        prefs.musicSource = .music; prefs.hiddenPlayers = ["com.google.Chrome"]; prefs.leftButton = .none; prefs.favoriteMatchesSong = true; prefs.collapseOnPause = false; prefs.liveWaves = true; prefs.islandMotion = false; prefs.notices = false; prefs.noticeSeconds = 7; prefs.noticeTap = .open; prefs.noticeAutoPreview = true; prefs.activityOrder = ActivityOrder([.timer, .music]); prefs.noticeContacts = true; prefs.hideSystemNotices = true; prefs.autoUpdates = false; prefs.installUpdates = true; prefs.roundCorners = true; prefs.headphones3D = false; prefs.playerHeadphones3D = true; prefs.explicitBadge = false; prefs.explicitMatchesSong = true
         prefs.pauseLinger = 9; prefs.brightnessOverlay = false; prefs.volumeOverlay = false; prefs.matchSongColor = true
         prefs.labelStyle = .name; prefs.overlayDuration = 9; prefs.replaceSystemHUD = true; prefs.chargerNotice = false
         prefs.batteryDuration = 9; prefs.accessoryNotice = false; prefs.outputNotice = false; prefs.accessoryDuration = 9
@@ -47,7 +47,7 @@ func testPrefs() -> Prefs {
         prefs.lockAwake = true; prefs.lockAwakeMinutes = 30; prefs.lockPosition = 0.8; prefs.lockIsland = false
         prefs.lockScreenWidgets = true; prefs.focusNotice = false; prefs.listeningNotice = false; prefs.focusAllowsBattery = false
         prefs.focusAllowsAccessories = false; prefs.focusAllowsOverlays = false; prefs.batteryStyle = .classic
-        prefs.calls = true; prefs.callIncoming = false; prefs.callBrowsers = false; prefs.callAnyApp = true; prefs.callHaptics = false; prefs.callWaves = false
+        prefs.calls = true; prefs.callIncoming = false; prefs.callBrowsers = false; prefs.callAnyApp = true; prefs.callHaptics = false; prefs.callWaves = false; prefs.callCamera = false; prefs.callShare = false; prefs.callTranscribe = true; prefs.transcriptDays = 1; prefs.transcriptLanguage = "es-MX"
         let changed = stored()
         prefs.reset()
         let after = stored()
@@ -57,9 +57,9 @@ func testPrefs() -> Prefs {
     }
 
     private func stored() -> [String: String] {
-        let known = ["hapticFeedback", "hapticStrength", "expandOnHover", "hoverDelay", "displayChoice", "hideInFullscreen", "hideFrontApp",
-                     "hideFromCapture", "menuBarIcon", "lockSound", "unlockSound", "soundVolume", "mediaPlayer", "musicSource",
-                     "leftButton", "favoriteMatchesSong", "collapseOnPause", "liveWaves", "islandMotion", "notices", "noticeSeconds", "noticeTap", "noticeAutoPreview", "activityOrder", "noticeContacts", "hideSystemNotices", "autoUpdates", "roundCorners", "headphones3D", "playerHeadphones3D", "explicitBadge", "explicitMatchesSong", "pauseLinger", "display.enabled", "sound.enabled",
+        let known = ["hapticFeedback", "hapticStrength", "expandOnHover", "hoverDelay", "closeDelay", "displayChoice", "hideInFullscreen", "hideFrontApp",
+                     "hideFromCapture", "menuBarIcon", "lockSound", "unlockSound", "soundVolume", "mediaPlayer", "musicSource", "hiddenPlayers",
+                     "leftButton", "favoriteMatchesSong", "collapseOnPause", "liveWaves", "islandMotion", "notices", "noticeSeconds", "noticeTap", "noticeAutoPreview", "activityOrder", "noticeContacts", "hideSystemNotices", "autoUpdates", "installUpdates", "roundCorners", "headphones3D", "playerHeadphones3D", "explicitBadge", "explicitMatchesSong", "pauseLinger", "display.enabled", "sound.enabled",
                      "matchSongColor", "labelStyle", "overlayDuration", "replaceSystemHUD", "chargerNotice", "batteryDuration",
                      "connectivityNotice", "outputNotice", "accessoryDuration", "lockScreenWidgets",
                      "lockLyrics", "lockMotion", "lyricsOffset", "lockDepth", "lockWidgets", "lockFocus", "lockAwake", "lockAwakeMinutes", "lockPosition", "lockIsland",
@@ -67,7 +67,7 @@ func testPrefs() -> Prefs {
                      "weather", "weatherDetailed", "weatherPrecise", "activities", "timerActivity", "activityOpensApp", "timerHaptics",
                      "musicActivity", "outputActivity", "shelf", "meetings", "assistants", "claudeActivity", "codexActivity", "grokActivity", "desktopActivity", "assistantWaiting", "codeIcon", "desktopIcon", "assistantTokens", "assistantDone",
                      "focusNotice", "listeningNotice", "focusAllowsBattery", "focusAllowsAccessories", "focusAllowsOverlays", "batteryStyle",
-                     "calls", "callIncoming", "callBrowsers", "callAnyApp", "callHaptics", "callWaves"]
+                     "calls", "callIncoming", "callBrowsers", "callAnyApp", "callHaptics", "callWaves", "callCamera", "callShare", "callTranscribe", "transcriptDays", "transcriptLanguage"]
         return Dictionary(uniqueKeysWithValues: known.compactMap { key in
             Prefs.store.object(forKey: key).map { (key, "\($0)") }
         })
@@ -212,7 +212,7 @@ func testPrefs() -> Prefs {
         #expect(SettingsSection.media.matches("MUSICA"))
         #expect(SettingsSection.general.matches("menú"))
         #expect(!SettingsSection.devices.matches("spotify"))
-        #expect(SettingsSection.phone.matches("  "))
+        #expect(SettingsSection.focus.matches("  "))
     }
 }
 

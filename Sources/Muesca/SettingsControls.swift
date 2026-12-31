@@ -3,7 +3,7 @@ import SwiftUI
 /// Medidas y colores de la ventana de Ajustes.
 enum SettingsStyle {
     static let blue = Color(red: 0.07, green: 0.49, blue: 1)
-    static let size = CGSize(width: 642, height: 750)
+    static let size = CGSize(width: 642, height: 780)
     static let sidebar: CGFloat = 240
     static let chosen = Color(red: 0.28, green: 0.45, blue: 0.6)
 }
@@ -349,6 +349,7 @@ struct Caption: View {
     var body: some View {
         Text(text).font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
             .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 22)
             .padding(.top, -8)

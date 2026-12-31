@@ -155,6 +155,7 @@ final class IslandModel: ObservableObject {
     let calls: Calls
     let shelf: FileShelf
     let meetings: Meetings
+    let transcriber: Transcriber
     /// La fila del estante en esta isla.
     let strip = ShelfStrip()
 
@@ -188,6 +189,8 @@ final class IslandModel: ObservableObject {
     @Published private(set) var holds: Set<HoldReason> = []
     /// Sin animaciones de entrada, para las imagenes de las pruebas.
     var still = false
+    /// Lo que se pidio quitar del estante y espera un si, porque se borra.
+    @Published private(set) var removing: [UUID] = []
     private var ringing: Timer?
 
     private var hudWork: DispatchWorkItem?
@@ -203,7 +206,7 @@ final class IslandModel: ObservableObject {
     init(settings: Prefs, media: NowPlaying, weather: WeatherService = WeatherService(),
          timers: ClockTimers = ClockTimers(), assistants: Assistants = Assistants(), motion: MotionArtwork = MotionArtwork(),
          notices: Notices = Notices(), calls: Calls = Calls(), shelf: FileShelf = FileShelf(),
-         meetings: Meetings = Meetings()) {
+         meetings: Meetings = Meetings(), transcriber: Transcriber = Transcriber()) {
         self.settings = settings
         self.media = media
         self.weather = weather
@@ -214,9 +217,10 @@ final class IslandModel: ObservableObject {
         self.calls = calls
         self.shelf = shelf
         self.meetings = meetings
+        self.transcriber = transcriber
         for publisher in [settings.objectWillChange, media.objectWillChange, weather.objectWillChange,
                           timers.objectWillChange, assistants.objectWillChange, notices.objectWillChange, calls.objectWillChange, shelf.objectWillChange,
-                          meetings.objectWillChange] {
+                          meetings.objectWillChange, transcriber.objectWillChange] {
             publisher
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -256,7 +260,7 @@ final class IslandModel: ObservableObject {
 
     /// Isla de otra pantalla: muestra los mismos avisos que la primera, pero se abre por su cuenta.
     convenience init(mirroring first: IslandModel) {
-        self.init(settings: first.settings, media: first.media, weather: first.weather, timers: first.timers, assistants: first.assistants, motion: first.motion, notices: first.notices, calls: first.calls, shelf: first.shelf, meetings: first.meetings)
+        self.init(settings: first.settings, media: first.media, weather: first.weather, timers: first.timers, assistants: first.assistants, motion: first.motion, notices: first.notices, calls: first.calls, shelf: first.shelf, meetings: first.meetings, transcriber: first.transcriber)
         first.$hud.sink { [weak self] in self?.hud = $0 }.store(in: &bag)
         first.$output.sink { [weak self] in self?.output = $0 }.store(in: &bag)
         first.$focus.sink { [weak self] in self?.focus = $0 }.store(in: &bag)
@@ -356,7 +360,8 @@ final class IslandModel: ObservableObject {
 
     /// Llamada en curso, que ocupa la isla. Como las demas actividades, se esconde con su app adelante si asi se eligio.
     var activeCall: Call? {
-        guard settings.calls, let call = calls.call, call.stage == .active, !inFront(call.app) else { return nil }
+        // Mientras se transcribe siempre se ve, aunque su app este adelante.
+        guard settings.calls, let call = calls.call, call.stage == .active, transcriber.isRunning || !inFront(call.app) else { return nil }
         return call
     }
 
@@ -409,7 +414,7 @@ final class IslandModel: ObservableObject {
             return CGSize(width: NoticeLayout.width, height: noticeTop + NoticeLayout.total(notice) + 14)
         }
         if state == .expanded, visiblePage == .call {
-            return CGSize(width: CallLayout.width, height: noticeTop + CallLayout.panel + 14)
+            return CGSize(width: CallLayout.width, height: noticeTop + CallLayout.panel + TranscriptLook.space(transcriptState) + 14)
         }
         if state == .ringing {
             return CGSize(width: CallLayout.width, height: noticeTop + CallLayout.row + 12)
@@ -717,6 +722,32 @@ final class IslandModel: ObservableObject {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
+    /// Quita del estante. Una transcripcion se borra, asi que antes pregunta.
+    func removeFiles(_ ids: [UUID]) {
+        guard !ids.isEmpty else { return }
+        if ids.contains(where: shelf.isTranscript) { removing = ids } else { shelf.discard(ids) }
+        haptic()
+    }
+
+    func confirmRemoval(_ yes: Bool) {
+        let ids = removing
+        removing = []
+        if yes { shelf.discard(ids) }
+        haptic()
+    }
+
+    func exportTranscript(_ id: UUID) {
+        guard let url = shelf.file(id) else { return }
+        close()
+        TranscriptExport.save(url)
+    }
+
+    func sendToNotes(_ id: UUID) {
+        guard let url = shelf.file(id) else { return }
+        close()
+        TranscriptExport.sendToNotes(url) { [weak self] in self?.show(HUD(symbol: "note.text", detail: "En Notas"), in: .overlays, for: 3) }
+    }
+
     func shareFiles(_ files: [URL]) { strip.view?.share(files) }
 
     // MARK: Proxima reunion
@@ -781,6 +812,50 @@ final class IslandModel: ObservableObject {
         haptic()
     }
 
+    /// Los botones de la llamada en la isla abierta.
+    var callButtons: [CallPanelButton] {
+        var buttons = CallPanelButton.list(calls.reading, muted: calls.muted, camera: settings.callCamera, share: settings.callShare)
+        if settings.callTranscribe {
+            let place = buttons.firstIndex { if case .open = $0 { return true } else { return false } } ?? buttons.count
+            buttons.insert(.transcribe(transcriber.isRunning), at: place)
+        }
+        return buttons
+    }
+
+    /// Lo que cuenta la pagina de la llamada sobre la transcripcion.
+    var transcriptState: Transcriber.State { settings.callTranscribe ? transcriber.state : .off }
+
+    /// Donde esta la marca de transcribir en la isla cerrada, desde su borde izquierdo. Un clic ahi la detiene.
+    var transcriptMark: ClosedRange<CGFloat>? {
+        guard state == .call, transcriptState == .running else { return nil }
+        let icon = ((hasNotch ? 9 : 11) + 20) * unit
+        return icon + 1...icon + (TranscriptLook.mark + 9) * unit
+    }
+
+    func stopTranscript() {
+        transcriber.stop()
+        haptic()
+    }
+
+    func press(_ button: CallPanelButton) {
+        switch button {
+        case .mute: toggleMute()
+        case .camera:
+            calls.toggleCamera()
+            haptic()
+        case .share(let on):
+            // Se elige que compartir en la app, asi que la isla se aparta.
+            if !on { close() }
+            calls.toggleShare()
+            haptic()
+        case .transcribe:
+            transcriber.press()
+            haptic()
+        case .open: openCall()
+        case .hangUp: hangUp()
+        }
+    }
+
     func showQuestion() {
         hovering = false
         hoveredBall = nil
@@ -835,6 +910,12 @@ final class IslandModel: ObservableObject {
         previewWork?.cancel()
         previewWork = nil
         if reply.status != .sending { reply.clear() }
+        if !removing.isEmpty { removing = [] }
+        // Un pedido sin contestar no queda esperando.
+        switch transcriber.state {
+        case .reminding, .needsModel, .failed: transcriber.cancel()
+        default: break
+        }
         expanded = false
     }
 

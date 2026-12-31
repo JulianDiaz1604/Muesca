@@ -32,9 +32,12 @@ final class FileShelf: ObservableObject {
     private let defaults: UserDefaults?
     private let folder: URL
     private let queue = OperationQueue()
+    /// Las transcripciones viven solo en el estante: al quitarlas se borran.
+    private let transcripts: TranscriptStore?
 
-    init(defaults: UserDefaults? = nil, folder: URL = FileShelf.received) {
+    init(defaults: UserDefaults? = nil, folder: URL = FileShelf.received, transcripts: TranscriptStore? = nil) {
         self.defaults = defaults
+        self.transcripts = transcripts
         self.folder = folder
         load()
     }
@@ -65,6 +68,32 @@ final class FileShelf: ObservableObject {
     }
 
     func clear() { set([]) }
+
+    // MARK: Transcripciones
+
+    func isTranscript(_ item: ShelfItem) -> Bool { transcripts?.owns(item.url) == true }
+    func isTranscript(_ id: UUID) -> Bool { items.first { $0.id == id }.map(isTranscript) == true }
+
+    /// Dias que le quedan a una transcripcion. Nulo en los demas archivos, y si se guarda hasta quitarla.
+    func daysLeft(_ item: ShelfItem, days: Int) -> Int? { transcripts?.daysLeft(item.url, days: days) }
+
+    /// Quita esos archivos. Las transcripciones ademas se borran del disco.
+    func discard(_ ids: [UUID]) {
+        for item in items where ids.contains(item.id) { transcripts?.delete(item.url) }
+        set(items.filter { !ids.contains($0.id) })
+    }
+
+    /// Borra las transcripciones vencidas, del disco y del estante.
+    func expireTranscripts(days: Int) {
+        guard let gone = transcripts?.expire(days: days), !gone.isEmpty else { return }
+        Log.app.notice("estante: \(gone.count) transcripciones vencidas")
+        refresh()
+    }
+
+    /// Vuelve a poner las que quedaron sin lugar, por ejemplo si Muesca se cerro de golpe.
+    func adoptTranscripts() {
+        if let found = transcripts?.all, !found.isEmpty { add(found) }
+    }
 
     /// Lo deja en ese lugar de la fila.
     func move(_ id: UUID, to index: Int) {
@@ -187,6 +216,8 @@ final class FileShelf: ObservableObject {
 
     private func draw(_ item: ShelfItem) {
         images[item.id] = NSWorkspace.shared.icon(forFile: item.url.path)
+        // La miniatura dejaria leer la conversacion.
+        guard !isTranscript(item) else { return }
         let request = QLThumbnailGenerator.Request(fileAt: item.url, size: ShelfLayout.thumbnail, scale: 2, representationTypes: .thumbnail)
         QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { [weak self] thumbnail, _ in
             guard let image = thumbnail?.nsImage else { return }

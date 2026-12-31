@@ -15,7 +15,7 @@ private func meeting(_ id: String, _ start: Double, _ length: Double = 30, link:
 }
 
 /// Calendario de mentira: las pruebas nunca abren el de verdad.
-private final class FakeSource: MeetingSource {
+final class FakeSource: MeetingSource {
     var access = CalendarAccess.allowed
     var events: [Meeting] = []
     var changed: () -> Void = {}

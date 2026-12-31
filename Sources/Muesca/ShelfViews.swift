@@ -74,7 +74,7 @@ struct ShelfView: View {
 
     var body: some View {
         VStack(spacing: model.hasNotch ? 7 : 12) {
-            header.padding(.horizontal, model.hasNotch ? 2 : 8)
+            Group { if model.removing.isEmpty { header } else { question } }.padding(.horizontal, model.hasNotch ? 2 : 8)
             if shelf.isEmpty { empty } else { row }
         }
         .frame(width: width)
@@ -91,7 +91,7 @@ struct ShelfView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text("Estante").font(.system(size: 13, weight: .semibold))
+            Text("Portapapeles").font(.system(size: 13, weight: .semibold))
             if !shelf.isEmpty {
                 Text("\(shelf.items.count)").font(.system(size: 13, weight: .medium).monospacedDigit()).foregroundStyle(.white.opacity(0.5))
             }
@@ -101,11 +101,26 @@ struct ShelfView: View {
             Spacer(minLength: 0)
             if !shelf.isEmpty {
                 ShelfButton(symbol: "square.and.arrow.up", label: "Compartir todo") { model.shareFiles(shelf.files) }
-                ShelfButton(symbol: "trash", label: "Vaciar el estante") {
-                    shelf.clear()
-                    model.haptic()
-                }
+                ShelfButton(symbol: "trash", label: "Vaciar el portapapeles") { model.removeFiles(shelf.items.map(\.id)) }
             }
+        }
+        .frame(height: 22)
+    }
+
+    /// Las transcripciones no tienen original en otro lado: quitarlas las borra.
+    private var question: some View {
+        let count = model.removing.filter(shelf.isTranscript).count
+        return HStack(spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                Text(count == 1 ? "¿Borrar la transcripción?" : "¿Borrar \(count) transcripciones?")
+                Text(count == 1 ? "¿Borrar texto?" : "¿Borrar \(count)?")
+            }
+            .font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(count == 1 ? "¿Borrar la transcripción? No se puede deshacer." : "¿Borrar \(count) transcripciones? No se puede deshacer.")
+            Spacer(minLength: 0)
+            TranscriptButton("Cancelar", height: 22) { model.confirmRemoval(false) }
+            TranscriptButton("Borrar", color: CallLayout.red, height: 22) { model.confirmRemoval(true) }
         }
         .frame(height: 22)
     }
@@ -129,13 +144,14 @@ struct ShelfView: View {
         return ZStack(alignment: .topLeading) {
             ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, item in
                 ShelfTile(item: item, image: shelf.images[item.id], hovered: strip.hovered == item.id && strip.dragged == nil,
-                          selected: strip.selected == item.id)
+                          selected: strip.selected == item.id, isTranscript: shelf.isTranscript(item),
+                          daysLeft: shelf.daysLeft(item, days: model.settings.transcriptDays))
                     .opacity(strip.dragged == item.id ? 0.3 : 1)
                     .offset(x: ShelfLayout.x(index, offset: strip.offset))
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
                     .accessibilityAction { model.previewFile(item.id) }
                     .accessibilityAction(named: "Abrir") { model.openFile(item.id) }
-                    .accessibilityAction(named: "Quitar") { shelf.remove(item.id) }
+                    .accessibilityAction(named: "Quitar") { model.removeFiles([item.id]) }
             }
         }
         .frame(width: width, height: ShelfLayout.tile.height, alignment: .topLeading)
@@ -192,13 +208,33 @@ private struct ShelfTile: View {
     let image: NSImage?
     let hovered: Bool
     let selected: Bool
+    var isTranscript = false
+    var daysLeft: Int?
+
+    /// De una transcripcion alcanza con el servicio y la fecha.
+    private var title: String {
+        guard isTranscript else { return item.name }
+        let name = (item.name as NSString).deletingPathExtension.precomposedStringWithCanonicalMapping
+        return name.hasPrefix(TranscriptStore.prefix) ? String(name.dropFirst(TranscriptStore.prefix.count)) : name
+    }
+
+    private var label: String {
+        guard isTranscript else { return item.name }
+        return "\(item.name)\(daysLeft.map { $0 == 1 ? ", se borra en un día" : ", se borra en \($0) días" } ?? "")"
+    }
 
     var body: some View {
         VStack(spacing: 5) {
-            Image(nsImage: image ?? NSImage()).resizable().scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .frame(width: ShelfLayout.thumbnail.width, height: ShelfLayout.thumbnail.height)
-            Text(item.name).font(.system(size: 10.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
+            Group {
+                if isTranscript {
+                    TranscriptIcon(daysLeft: daysLeft)
+                } else {
+                    Image(nsImage: image ?? NSImage()).resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                }
+            }
+            .frame(width: ShelfLayout.thumbnail.width, height: ShelfLayout.thumbnail.height)
+            Text(title).font(.system(size: 10.5, weight: .medium)).lineLimit(1).truncationMode(isTranscript ? .tail : .middle)
                 .foregroundStyle(.white.opacity(hovered || selected ? 1 : 0.7))
                 .padding(.horizontal, 4)
         }
@@ -217,7 +253,7 @@ private struct ShelfTile: View {
         }
         .animation(.easeOut(duration: 0.12), value: hovered)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.name)
+        .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }
@@ -332,8 +368,7 @@ final class ShelfMouseView: NSView, NSDraggingSource {
         pressed = nil
         guard start.remove, let index = index(at: point(event)), shelf.items[index].id == start.id,
               ShelfLayout.removeRect(index, offset: strip.offset).contains(point(event)) else { return }
-        shelf.remove(start.id)
-        model.haptic()
+        model.removeFiles([start.id])
         DispatchQueue.main.async { [weak self] in self.map { $0.hover($0.local(NSEvent.mouseLocation)) } }
     }
 
@@ -353,7 +388,9 @@ final class ShelfMouseView: NSView, NSDraggingSource {
         switch event.keyCode {
         case 49: model.previewFile(id)
         case 51, 117:
-            shelf.remove(id)
+            model.removeFiles([id])
+            // Una transcripcion sigue ahi hasta que se confirme.
+            guard model.removing.isEmpty else { return }
             strip.selected = shelf.isEmpty ? nil : shelf.items[min(current, shelf.items.count - 1)].id
         case 123, 124:
             let next = min(max(current + (event.keyCode == 124 ? 1 : -1), 0), shelf.items.count - 1)
@@ -370,12 +407,12 @@ final class ShelfMouseView: NSView, NSDraggingSource {
         let id = shelf.items[index].id
         strip.selected = id
         let menu = NSMenu()
+        let extra: [(String, () -> Void)] = !shelf.isTranscript(id) ? [] : [("", {}), ("Exportar…", { [model] in model.exportTranscript(id) }),
+                                                                              ("Guardar en Notas", { [model] in model.sendToNotes(id) })]
         for (title, action) in [("Vista previa", { [model] in model.previewFile(id) }),
                                 ("Abrir", { [model] in model.openFile(id) }),
                                 ("Mostrar en Finder", { [model] in model.revealFile(id) }),
-                                ("Compartir…", { [model, shelf] in model.shareFiles(shelf.file(id).map { [$0] } ?? []) }),
-                                ("", {}),
-                                ("Quitar del estante", { [shelf] in shelf.remove(id) })] as [(String, () -> Void)] {
+                                ("Compartir…", { [model, shelf] in model.shareFiles(shelf.file(id).map { [$0] } ?? []) })] + extra + [("", {}), ("Quitar del portapapeles", { [model] in model.removeFiles([id]) })] as [(String, () -> Void)] {
             menu.addItem(title.isEmpty ? .separator() : ActionItem(title: title, run: action))
         }
         // Debajo de la isla: su ventana esta por encima de todo y taparia el menu.
@@ -414,7 +451,9 @@ final class ShelfMouseView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-        [.copy, .move, .link, .generic]
+        // Fuera de Muesca una transcripcion solo se copia: el original espera aqui hasta que venza.
+        if context == .outsideApplication, let id = strip.dragged, shelf.isTranscript(id) { return .copy }
+        return [.copy, .move, .link, .generic]
     }
 
     func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { false }
@@ -432,7 +471,7 @@ final class ShelfMouseView: NSView, NSDraggingSource {
         let id = strip.dragged
         strip.dragged = nil
         // Una app lo recibio: ya no hace falta en el estante. Cancelado, se queda.
-        if let id = id, !cameHome, operation != [] { shelf.remove(id) }
+        if let id = id, !cameHome, operation != [], !shelf.isTranscript(id) { shelf.remove(id) }
         model.hold(.drag, false)
     }
 
@@ -583,6 +622,6 @@ struct ShelfCount: View {
                 .contentTransition(.numericText())
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(count == 1 ? "Un archivo en el estante" : "\(count) archivos en el estante")
+        .accessibilityLabel(count == 1 ? "Un archivo en el portapapeles" : "\(count) archivos en el portapapeles")
     }
 }

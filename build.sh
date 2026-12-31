@@ -17,7 +17,7 @@ mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/Muesca"
 cp Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
-cp Resources/*.png Resources/AppIcon.icns CREDITS.md "$APP/Contents/Resources/"
+cp Resources/*.png Resources/AppIcon.icns CREDITS.md CHANGELOG.md "$APP/Contents/Resources/"
 
 # Ayudante que lee lo que suena en otras apps. Lo carga /usr/bin/perl, que es arm64e.
 ARCHS=(-arch x86_64)

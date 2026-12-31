@@ -121,6 +121,7 @@ final class IslandController {
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .scrollWheel, .leftMouseDown, .leftMouseUp], handler: { [weak self] event in
             self?.notePointer(event)
             self?.noteDrag(event)
+            if event.type == .leftMouseDown { self?.closeNow() }
             if [.mouseMoved, .leftMouseDragged, .leftMouseUp].contains(event.type) { self?.mouseMoved() }
         }) { monitors.append(m) }
 
@@ -261,8 +262,15 @@ final class IslandController {
                 self?.model.close()
             }
             closeWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + model.settings.closeDelay, execute: work)
         }
+    }
+
+    /// Un clic en otro lado es seguir con otra cosa: si ya esperaba para cerrarse, se cierra sin esperar mas.
+    private func closeNow() {
+        guard let work = closeWork else { return }
+        work.perform()
+        work.cancel()
     }
 
     /// Fuera de la isla, los clics pasan a lo que haya debajo: la barra de menu y las ventanas.
@@ -345,6 +353,8 @@ final class IslandController {
         if let side = target {
             noticeSpot = ballRect(side)
             model.openBallApp(side)
+        } else if let mark = model.transcriptMark, mark.contains((NSEvent.mouseLocation.x - islandRect.minX) / model.scale) {
+            model.stopTranscript()
         } else {
             model.click()
         }
@@ -393,7 +403,8 @@ final class IslandController {
         guard let panel = panel else { return }
         // Con la Mac bloqueada decide el ajuste de bloqueo: lo que haya debajo no se ve.
         let hide = model.hidden || (model.locked ? !model.settings.lockIsland
-            : model.settings.hideInFullscreen && screen().map(Fullscreen.active(on:)) == true)
+            // Una transcripcion en marcha siempre se ve.
+            : model.settings.hideInFullscreen && !model.transcriber.isRunning && screen().map(Fullscreen.active(on:)) == true)
         let alpha: CGFloat = hide ? 0 : 1
         guard panel.alphaValue != alpha else { return }
         Log.app.notice("isla: \(hide ? "ocultar" : "mostrar", privacy: .public)")

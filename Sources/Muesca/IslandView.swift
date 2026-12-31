@@ -174,8 +174,11 @@ struct IslandView: View {
                         .padding(.top, model.noticeTop)
                         .transition(.asymmetric(insertion: Self.enter, removal: Self.leave))
                 } else if model.visiblePage == .call, let call = model.activeCall {
-                    CallPanelView(call: call, muted: model.calls.muted, waves: model.settings.callWaves, toggleMute: model.toggleMute, hangUp: model.hangUp,
-                                  open: model.openCall, now: model.still ? call.started.addingTimeInterval(83) : nil)
+                    CallPanelView(call: call, muted: model.calls.muted, waves: model.settings.callWaves, buttons: model.callButtons, press: model.press,
+                                  open: model.openCall, now: model.still ? call.started.addingTimeInterval(83) : nil,
+                                  transcriber: model.settings.callTranscribe ? model.transcriber : nil, transcript: model.transcriptState)
+                        .onAppear { model.calls.watch(ObjectIdentifier(model), true) }
+                        .onDisappear { model.calls.watch(ObjectIdentifier(model), false) }
                         .padding(.top, model.noticeTop)
                         .transition(.asymmetric(insertion: Self.enter, removal: Self.leave))
                 } else if model.visiblePage == .notice, let notice = model.notices.last {
@@ -222,7 +225,8 @@ struct IslandView: View {
             .frame(width: model.size(.tour).width)
             .transition(.blurReplace)
         } else if let call = model.activeCall {
-            CallCompact(call: call, muted: model.calls.muted, waves: model.settings.callWaves, now: model.still ? call.started.addingTimeInterval(83) : nil)
+            CallCompact(call: call, muted: model.calls.muted, waves: model.settings.callWaves, transcribing: model.transcriptState == .running,
+                        now: model.still ? call.started.addingTimeInterval(83) : nil)
                 .padding(.leading, model.hasNotch ? 9 : 11 * model.unit)
                 .padding(.trailing, model.hasNotch ? 11 : 13 * model.unit)
                 .frame(width: model.size(.call).width, height: model.notchSize.height)

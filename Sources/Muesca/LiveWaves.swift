@@ -93,6 +93,10 @@ final class LiveWaves {
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var proc: AudioDeviceIOProcID?
     private var heard = false
+    /// Recibe tambien el sonido, en la cola de audio: datos, canales y muestras por segundo.
+    private let sink: ((UnsafeBufferPointer<Float>, Int, Double) -> Void)?
+
+    init(sink: ((UnsafeBufferPointer<Float>, Int, Double) -> Void)? = nil) { self.sink = sink }
 
     /// Altura de una barra, de 0 a 1. Nulo si no llega sonido y hay que animarlas.
     func level(_ bar: Int, of bars: Int) -> Double? {
@@ -110,6 +114,14 @@ final class LiveWaves {
         if let bundle = bundle, #available(macOS 14.2, *) { start(bundle) }
     }
 
+    /// Solo esos procesos, nunca el resto de la Mac. Falso si no se pudo. Sin ninguno deja de escuchar.
+    func listen(only processes: [AudioObjectID]) -> Bool {
+        stop()
+        guard !processes.isEmpty, #available(macOS 14.2, *) else { return false }
+        start(CATapDescription(monoMixdownOfProcesses: processes), count: processes.count)
+        return device != kAudioObjectUnknown
+    }
+
     @available(macOS 14.2, *)
     private func start(_ bundle: String) {
         let processes = AudioProcess.all.filter { AudioProcess.belongs($0.bundle, to: bundle) }.map(\.id)
@@ -120,6 +132,11 @@ final class LiveWaves {
         } else {
             mix = CATapDescription(monoMixdownOfProcesses: processes)
         }
+        start(mix, count: processes.count)
+    }
+
+    @available(macOS 14.2, *)
+    private func start(_ mix: CATapDescription, count: Int) {
         mix.name = "Muesca"
         mix.isPrivate = true
         mix.muteBehavior = .unmuted
@@ -141,10 +158,12 @@ final class LiveWaves {
         lock.lock()
         self.analyzer = analyzer
         lock.unlock()
+        let sink = self.sink
         let made = AudioDeviceCreateIOProcIDWithBlock(&proc, device, queue) { [weak self, weak analyzer] _, input, _, _, _ in
             guard let self = self, let analyzer = analyzer, let buffer = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)).first,
                   let data = buffer.mData else { return }
             let samples = UnsafeBufferPointer(start: data.assumingMemoryBound(to: Float.self), count: Int(buffer.mDataByteSize) / MemoryLayout<Float>.size)
+            sink?(samples, Int(buffer.mNumberChannels), format.mSampleRate)
             self.lock.lock()
             analyzer.feed(samples, step: Int(buffer.mNumberChannels))
             if !self.heard, analyzer.quiet == 0, analyzer.levels.contains(where: { $0 > 0 }) {
@@ -154,7 +173,7 @@ final class LiveWaves {
             self.lock.unlock()
         }
         guard check(made, "preparar la lectura"), check(AudioDeviceStart(device, proc), "empezar a leer") else { return stop() }
-        Log.app.notice("ondas: escuchando \(processes.count) procesos")
+        Log.app.notice("ondas: escuchando \(count) procesos")
     }
 
     private func stop() {

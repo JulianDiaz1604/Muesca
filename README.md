@@ -35,17 +35,17 @@ Muesca pide cada permiso solo cuando enciendes la funcion que lo usa:
 - **Accesibilidad**: reemplazar el aviso de volumen y brillo de macOS, leer notificaciones y contestar llamadas.
   En macOS 27 aparece en Privacidad y seguridad como "Device Control and Data Access". Si no responde,
   quita Muesca de la lista, reabrela y enciende su interruptor.
-- **Automatizacion**: controlar Music y Spotify.
+- **Automatizacion**: controlar Music y Spotify, y guardar una transcripcion en Notas.
 - **Contactos**: solo para la foto de quien escribe en las notificaciones.
 - **Calendarios**: solo para mostrar la proxima reunion. Se lee en la Mac y no se guarda.
 - **Ubicacion**: solo para el clima con ubicacion precisa.
-- **Grabacion de audio del sistema**: solo para las ondas con el sonido real. No se graba ni se guarda nada.
+- **Grabacion de audio del sistema**: para las ondas con el sonido real y para transcribir llamadas. El audio no se guarda.
 
 ### Actualizaciones
 
-Muesca busca versiones nuevas al abrirse y cada 6 horas. Si hay una, avisa con una notificacion de macOS
-y en la isla; un clic muestra las novedades. Se instala con un clic y se vuelve a abrir sola, sin repetir el paso de "Abrir de todas formas" ni los permisos. Se apaga o se busca
-a mano en **Ajustes > General > Actualizaciones**.
+Muesca busca versiones nuevas al abrirse y cada 6 horas. Si hay una, una ventana al frente muestra las
+novedades; en una llamada o en pantalla completa avisa con una notificacion. Se instala con un clic y se vuelve a abrir sola, sin repetir el paso de "Abrir de todas formas" ni los permisos. Se apaga o se busca
+a mano en **Ajustes > Actualizaciones**.
 
 ## Funciones
 
@@ -76,19 +76,26 @@ a mano en **Ajustes > General > Actualizaciones**.
   Si el disco tiene caratula animada, se busca en las paginas publicas de Apple Music, que no son una
   API oficial y pueden cambiar; Apple recibe el titulo y el artista. Las dos se apagan en
   Ajustes > Bloqueo.
-- Actualizaciones automaticas: busca al abrir y cada 6 horas, avisa con una notificacion y se instala con un clic. Cada version va firmada y se comprueba antes de instalarla.
-- Estante de archivos: se arrastran a la isla, quedan ahi mientras se cambia de app y se sacan arrastrando o se comparten.
-  Se reordenan, se abren con Quick Look y se quitan sin tocar los originales. Se apaga en Ajustes > Actividades.
+- Actualizaciones: busca al abrir y cada 6 horas, muestra las novedades en una ventana al frente y se instala con un clic, o sola si se activa en Ajustes > Actualizaciones. Cada version va firmada y se comprueba antes de instalarla.
+- Portapapeles de archivos: se arrastran a la isla, quedan ahi mientras se cambia de app y se sacan arrastrando o se comparten.
+  Se reordenan, se abren con Quick Look y se quitan sin tocar los originales. Tambien se ven y se manejan en Ajustes > Portapapeles.
 - Proxima reunion: hora, titulo y enlace de la siguiente cita del calendario, con un boton para entrar. Desde 10 minutos antes
-  avisa al costado de la isla. Viene apagada; se enciende en Ajustes > Actividades.
+  avisa al costado de la isla. Viene apagada; se enciende en Ajustes > Calendario.
+  Lee los calendarios de la app Calendario, sin modificarlos.
 - Notificaciones de otras apps: el icono aparece a la izquierda de la isla. Un clic muestra el mensaje o abre la app.
 - **Beta, apagada por defecto.** Llamadas de WhatsApp, FaceTime, el iPhone, Teams, Zoom, Discord, Slack, Webex, Telegram, Signal y Skype, y de Meet,
   Teams o Zoom en el navegador. La isla muestra la app, el tiempo y si la camara esta encendida, y la musica pasa a un
-  costado. Abierta, silencia el microfono para todas las apps, cuelga si la app tiene el boton y abre la app.
+  costado. Abierta, silencia con el boton de la app o, si no lo encuentra, el microfono de la Mac.
   Una llamada en curso se reconoce porque la app usa el microfono, que Core Audio informa desde macOS 14 sin pedir
   permiso. Una llamada entrante se reconoce por el aviso de la app, si trae botones de aceptar y rechazar, y la isla
-  los pulsa con el permiso de Accesibilidad. Se enciende en Ajustes > Llamadas.
-- Esquinas inferiores de la pantalla con notch redondeadas, si se activa en Ajustes > General.
+  los pulsa con el permiso de Accesibilidad. La isla abierta muestra los botones que ofrece cada app: silenciar,
+  camara, compartir pantalla y colgar. La vista previa y la sala de espera no cuentan como llamada.
+  Se enciende en Ajustes > Llamadas.
+- **Experimental, apagado por defecto.** Transcribir una llamada: un boton en la pagina de la llamada la empieza y la detiene, y nunca
+  empieza sola. Reconoce la voz en la Mac, separa lo que dices tu de lo que dicen los demas y no guarda el audio. El texto queda
+  en el portapapeles 7 dias, o lo que elijas, y se exporta o se guarda en Notas. Avisa a los demas antes de empezar. Necesita macOS 26, y el
+  idioma se descarga al elegirlo en Ajustes.
+- Esquinas inferiores de la pantalla con notch redondeadas, si se activa en Ajustes > Comportamiento.
 - Etiqueta de contenido explicito junto al titulo, segun el catalogo publico de Apple, que recibe el
   titulo y el artista. Se apaga en Ajustes > Música.
 - Caratula animada en la isla abierta, si el disco la tiene. Usa la misma busqueda en Apple Music, se
@@ -117,7 +124,7 @@ Las ramas y la forma de publicar versiones estan en [CONTRIBUTING.md](CONTRIBUTI
 
 ## Lo que falta
 
-- Conexion con el iPhone: su seccion de Ajustes ya existe, pero esta vacia.
+- Conexion con el iPhone.
 - Letras y ecualizador.
 
 ## APIs privadas

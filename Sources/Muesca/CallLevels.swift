@@ -8,12 +8,12 @@ final class MicLevel {
     /// Hay una llamada: el permiso puede llegar despues.
     private var wanted = false
 
-    /// Altura de una barra, de 0 a 1. Cero si no hay sonido.
-    func level(_ bar: Int, of bars: Int) -> Double {
+    /// Cuanto suena una banda, de 0 a 1. Cero si no hay sonido.
+    func level(_ band: Int) -> Double {
         lock.lock()
         defer { lock.unlock() }
         guard let analyzer = analyzer, analyzer.quiet < LiveWaves.patience else { return 0 }
-        return Double(analyzer.levels[WaveAnalyzer.band(bar, of: bars)])
+        return Double(analyzer.levels[band])
     }
 
     func start() {
@@ -82,8 +82,8 @@ final class CallLevels {
     private let theirs = LiveWaves()
     private var app: String?
 
-    func mine(_ bar: Int, of bars: Int) -> Double { mine.level(bar, of: bars) }
-    func theirs(_ bar: Int, of bars: Int) -> Double { theirs.level(bar, of: bars) ?? 0 }
+    func mine(_ band: Int) -> Double { mine.level(band) }
+    func theirs(_ band: Int) -> Double { theirs.level(band, of: WaveAnalyzer.bands) ?? 0 }
 
     /// Nulo deja de escuchar las dos.
     func follow(_ app: String?) {
