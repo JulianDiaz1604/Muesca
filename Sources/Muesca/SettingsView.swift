@@ -63,7 +63,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .notices: return ["Mensajes", "WhatsApp", "Avisos", "Duracion", "Al hacer clic", "Mostrar el mensaje al llegar", "Autoprevisualizar", "Foto", "Vista previa", "Abrir la app", "Ocultar el aviso de macOS"]
         case .calls: return ["WhatsApp", "FaceTime", "iPhone", "Telefono", "Meet", "Teams", "Zoom", "Discord", "Skype", "Slack", "Navegador",
                              "Llamada entrante", "Aceptar", "Rechazar", "Colgar", "Silenciar", "Microfono", "Camara", "Vibrar"]
-        case .activities: return ["Música", "Audífonos", "Parlantes", "Temporizadores", "Reloj", "Circulo", "Asistente", "Prioridad", "En la isla", "Mover", "Gesto", "Abrir la app", "Vibrar al terminar"]
+        case .activities: return ["Música", "Audífonos", "Parlantes", "Temporizadores", "Reloj", "Circulo", "Asistente", "Prioridad", "En la isla", "Mover", "Gesto", "Abrir la app", "Vibrar al terminar", "Estante de archivos", "Arrastrar", "Compartir"]
         case .sound: return ["Brillo", "Volumen", "Color de la cancion", "Etiqueta", "Icono", "Nombre", "Duracion", "Aviso de macOS",
                              "Concentracion", "No molestar"]
         case .devices: return ["Cargador", "Bateria", "Estilo", "Audifonos", "Salida de audio", "Modo de escucha", "Duracion", "Icono", "Animado en 3D"]
@@ -482,6 +482,9 @@ struct SettingsView: View {
             SwitchRow(title: "Mostrar la isla con la Mac bloqueada", isOn: $settings.lockIsland)
         }
         Caption("Cuando un temporizador termina, el círculo late en rojo y el trackpad vibra hasta que lo descartes.")
+        GroupTitle("Estante").padding(.top, -5)
+        Card { SwitchRow(title: "Estante de archivos", symbol: "tray.fill", isOn: $settings.shelf) }
+        Caption("Arrastra archivos a la isla para dejarlos a mano mientras cambias de app, y sácalos arrastrando. Los originales no se mueven de su lugar.")
     }
 
     private static let sampleTimer = BallItem.timer(ClockTimer(id: "muestra", duration: 60, state: .paused(remaining: 42)))

@@ -20,7 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let weather = WeatherService()
     private let timers = ClockTimers()
     private let assistants = Assistants()
-    private lazy var model = IslandModel(settings: settings, media: media, weather: weather, timers: timers, assistants: assistants)
+    private let shelf = FileShelf(defaults: .standard)
+    private lazy var model = IslandModel(settings: settings, media: media, weather: weather, timers: timers, assistants: assistants, shelf: shelf)
     private lazy var island = IslandGroup(model: model)
     private let corners = ScreenCorners()
     private lazy var monitors = SystemMonitors(model: model)
@@ -152,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &bag)
 
         MotionArtwork.cleanUp()
+        shelf.purge()
         island.start()
         corners.start(settings)
         media.start()

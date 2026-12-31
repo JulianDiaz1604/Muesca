@@ -230,6 +230,9 @@ final class Prefs: ObservableObject {
     @Published var musicActivity = Prefs.value("musicActivity", true) { didSet { Self.save(musicActivity, "musicActivity") } }
     @Published var outputActivity = Prefs.value("outputActivity", true) { didSet { Self.save(outputActivity, "outputActivity") } }
 
+    /// Estante de archivos: se arrastran a la isla y se sacan despues.
+    @Published var shelf = Prefs.value("shelf", true) { didSet { Self.save(shelf, "shelf") } }
+
     // Asistentes de codigo
     @Published var assistants = Prefs.value("assistants", true) { didSet { Self.save(assistants, "assistants") } }
     @Published var claudeActivity = Prefs.value("claudeActivity", true) { didSet { Self.save(claudeActivity, "claudeActivity") } }
@@ -343,6 +346,7 @@ final class Prefs: ObservableObject {
         timerHaptics = true
         musicActivity = true
         outputActivity = true
+        shelf = true
         assistants = true
         claudeActivity = true
         codexActivity = true

@@ -76,6 +76,8 @@ a mano en **Ajustes > General > Actualizaciones**.
   API oficial y pueden cambiar; Apple recibe el titulo y el artista. Las dos se apagan en
   Ajustes > Bloqueo.
 - Actualizaciones automaticas: busca al abrir y cada 6 horas, avisa con una notificacion y se instala con un clic. Cada version va firmada y se comprueba antes de instalarla.
+- Estante de archivos: se arrastran a la isla, quedan ahi mientras se cambia de app y se sacan arrastrando o se comparten.
+  Se reordenan, se abren con Quick Look y se quitan sin tocar los originales. Se apaga en Ajustes > Actividades.
 - Notificaciones de otras apps: el icono aparece a la izquierda de la isla. Un clic muestra el mensaje o abre la app.
 - **Beta, apagada por defecto.** Llamadas de WhatsApp, FaceTime, el iPhone, Teams, Zoom, Discord, Slack, Webex, Telegram, Signal y Skype, y de Meet,
   Teams o Zoom en el navegador. La isla muestra la app, el tiempo y si la camara esta encendida, y la musica pasa a un

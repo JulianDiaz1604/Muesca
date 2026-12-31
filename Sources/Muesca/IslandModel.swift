@@ -135,7 +135,12 @@ enum IslandPage {
     case question
     /// La llamada en curso, con sus controles.
     case call
+    /// Los archivos del estante.
+    case shelf
 }
+
+/// Por que la isla no se cierra aunque el mouse se aleje.
+enum HoldReason { case drag, share, menu }
 
 final class IslandModel: ObservableObject {
     let settings: Prefs
@@ -146,6 +151,9 @@ final class IslandModel: ObservableObject {
     let motion: MotionArtwork
     let notices: Notices
     let calls: Calls
+    let shelf: FileShelf
+    /// La fila del estante en esta isla.
+    let strip = ShelfStrip()
 
     @Published var expanded = false
     @Published var page = IslandPage.music
@@ -172,6 +180,9 @@ final class IslandModel: ObservableObject {
     /// Recorrido inicial, mientras se muestra.
     @Published private(set) var tour: Tour?
     private var tourWork: DispatchWorkItem?
+    /// Hay un arrastre de archivos cerca de la isla.
+    @Published var filesNear = false
+    @Published private(set) var holds: Set<HoldReason> = []
     /// Sin animaciones de entrada, para las imagenes de las pruebas.
     var still = false
     private var ringing: Timer?
@@ -188,7 +199,7 @@ final class IslandModel: ObservableObject {
 
     init(settings: Prefs, media: NowPlaying, weather: WeatherService = WeatherService(),
          timers: ClockTimers = ClockTimers(), assistants: Assistants = Assistants(), motion: MotionArtwork = MotionArtwork(),
-         notices: Notices = Notices(), calls: Calls = Calls()) {
+         notices: Notices = Notices(), calls: Calls = Calls(), shelf: FileShelf = FileShelf()) {
         self.settings = settings
         self.media = media
         self.weather = weather
@@ -197,8 +208,9 @@ final class IslandModel: ObservableObject {
         self.motion = motion
         self.notices = notices
         self.calls = calls
+        self.shelf = shelf
         for publisher in [settings.objectWillChange, media.objectWillChange, weather.objectWillChange,
-                          timers.objectWillChange, assistants.objectWillChange, notices.objectWillChange, calls.objectWillChange] {
+                          timers.objectWillChange, assistants.objectWillChange, notices.objectWillChange, calls.objectWillChange, shelf.objectWillChange] {
             publisher
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -238,7 +250,7 @@ final class IslandModel: ObservableObject {
 
     /// Isla de otra pantalla: muestra los mismos avisos que la primera, pero se abre por su cuenta.
     convenience init(mirroring first: IslandModel) {
-        self.init(settings: first.settings, media: first.media, weather: first.weather, timers: first.timers, assistants: first.assistants, motion: first.motion, notices: first.notices, calls: first.calls)
+        self.init(settings: first.settings, media: first.media, weather: first.weather, timers: first.timers, assistants: first.assistants, motion: first.motion, notices: first.notices, calls: first.calls, shelf: first.shelf)
         first.$hud.sink { [weak self] in self?.hud = $0 }.store(in: &bag)
         first.$output.sink { [weak self] in self?.output = $0 }.store(in: &bag)
         first.$focus.sink { [weak self] in self?.focus = $0 }.store(in: &bag)
@@ -416,7 +428,7 @@ final class IslandModel: ObservableObject {
     var noticeTop: CGFloat { hasNotch ? notchSize.height + 6 : 14 }
 
     /// Sin notch y sin nada que mostrar, no hay isla.
-    var visible: Bool { hasNotch || state != .idle || notice != nil }
+    var visible: Bool { hasNotch || state != .idle || notice != nil || filesNear || showsShelf }
 
     var unit: CGFloat { hasNotch ? 1 : notchSize.height / BallLayout.size }
     /// Icons in the capsule, a bit larger than the rest of its content.
@@ -434,6 +446,13 @@ final class IslandModel: ObservableObject {
     /// Actividad al costado. Con la isla abierta se esconde.
     func ball(_ side: BallSide) -> BallItem? {
         if side == .left, let notice = notice { return .notice(notice) }
+        if let item = activityBall(side) { return item }
+        // El estante espera en la izquierda, si nadie mas la usa.
+        guard side == .left, showsShelf, !expanded, tour == nil, ringingCall == nil else { return nil }
+        return .shelf(count: shelf.items.count)
+    }
+
+    private func activityBall(_ side: BallSide) -> BallItem? {
         guard settings.activities, !expanded, tour == nil, ringingCall == nil else { return nil }
         let now = places
         // Durante una llamada, lo que estaba en la isla pasa a la derecha y lo de la derecha, a la izquierda.
@@ -503,10 +522,14 @@ final class IslandModel: ObservableObject {
             return haptic()
         }
         if case .notice(let notice) = item { return tap(notice) }
+        if case .shelf = item {
+            showShelf()
+            return haptic()
+        }
         if case .assistant(let turn, _, let showsWaiting) = item, turn.waiting, showsWaiting { return showQuestion() }
         guard settings.activityOpensApp else { return }
         switch item {
-        case .notice: return
+        case .notice, .shelf: return
         case .assistant(let turn, _, _):
             guard let app = turn.app else { return }
             AppLauncher.open(app)
@@ -625,6 +648,58 @@ final class IslandModel: ObservableObject {
         open()
     }
 
+    // MARK: Estante
+
+    /// Hay archivos para mostrar. Con la Mac bloqueada no se ven.
+    private var showsShelf: Bool { settings.shelf && !locked && !shelf.isEmpty }
+
+    /// Se pueden soltar archivos en la isla.
+    var acceptsFiles: Bool { settings.shelf && !hidden && !locked && ringingCall == nil }
+
+    private func showShelf() {
+        hovering = false
+        hoveredBall = nil
+        page = .shelf
+        expanded = true
+    }
+
+    /// Un arrastre de archivos llego cerca. Una respuesta a medio escribir no se pierde.
+    func openForDrop() {
+        guard acceptsFiles, !replying, !(expanded && visiblePage == .shelf) else { return }
+        // Deja de ser una vista previa que se cierra sola.
+        previewWork?.cancel()
+        previewWork = nil
+        showShelf()
+        haptic()
+    }
+
+    /// Algo retiene la isla abierta: un arrastre desde ella, un menu.
+    var held: Bool { !holds.isEmpty }
+
+    func hold(_ reason: HoldReason, _ on: Bool) {
+        if on { holds.insert(reason) } else if holds.contains(reason) { holds.remove(reason) }
+    }
+
+    func previewFile(_ id: UUID) {
+        guard let url = shelf.file(id) else { return }
+        let files = shelf.files
+        ShelfPreview.shared.toggle(files, at: files.firstIndex(of: url) ?? 0)
+    }
+
+    func openFile(_ id: UUID) {
+        guard let url = shelf.file(id) else { return }
+        close()
+        NSWorkspace.shared.open(url)
+    }
+
+    func revealFile(_ id: UUID) {
+        guard let url = shelf.file(id) else { return }
+        close()
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    func shareFiles(_ files: [URL]) { strip.view?.share(files) }
+
     // MARK: Llamadas
 
     func acceptCall() {
@@ -672,7 +747,8 @@ final class IslandModel: ObservableObject {
         hovering = false
         hoveredBall = nil
         // Sin musica, la isla abre en el clima. Durante una llamada, en la llamada.
-        page = activeCall != nil ? .call : settings.weather && (media.track == nil || !settings.mediaPlayer) ? .weather : .music
+        // Con archivos en el estante abre ahi: es lo que se vino a buscar.
+        page = activeCall != nil ? .call : showsShelf ? .shelf : settings.weather && (media.track == nil || !settings.mediaPlayer) ? .weather : .music
         if page == .weather { weather.refreshIfOld() }
         expanded = true
         haptic()
@@ -713,7 +789,7 @@ final class IslandModel: ObservableObject {
         case .down: open()
         case .up: close()
         case .left, .right:
-            if expanded { return flipPage() }
+            if expanded { return flipPage(forward: action == .left) }
             // En el recorrido el gesto cuenta aunque no haya nada que mover.
             if canMove { move(toward: action == .left ? .left : .right) } else if tour != nil { haptic() }
             learned(.move)
@@ -723,14 +799,26 @@ final class IslandModel: ObservableObject {
     /// Rueda de un mouse sobre la isla. Abierta, cualquier giro pasa de pagina, porque la rueda
     /// casi siempre es vertical; cerrada, hacia abajo abre y a los lados mueve la actividad.
     func wheel(_ action: SwipeAction) {
-        if expanded { return flipPage() }
+        if expanded { return flipPage(forward: action == .down || action == .left) }
         perform(action)
     }
 
-    /// Con la isla abierta, deslizar a cualquier lado pasa de la musica al clima y vuelve.
-    private func flipPage() {
-        guard settings.weather, settings.mediaPlayer else { return }
-        page = page == .music ? .weather : .music
+    /// Paginas por las que se pasa al deslizar. El estante solo cuenta con archivos, o si ya esta a la vista.
+    private var pages: [IslandPage] {
+        var pages: [IslandPage] = []
+        // Sin clima, la musica se ve aunque el reproductor este apagado.
+        if settings.mediaPlayer || !settings.weather { pages.append(.music) }
+        if settings.weather { pages.append(.weather) }
+        if showsShelf || visiblePage == .shelf { pages.append(.shelf) }
+        return pages
+    }
+
+    /// Con la isla abierta, deslizar pasa a la pagina de al lado. Despues de la ultima vuelve a la primera.
+    private func flipPage(forward: Bool) {
+        let pages = self.pages
+        guard pages.count > 1 else { return }
+        let index = pages.firstIndex(of: page).map { ($0 + (forward ? 1 : pages.count - 1)) % pages.count }
+        page = pages[index ?? 0]
         if page == .weather { weather.refreshIfOld() }
         haptic()
         learned(.page)
@@ -741,6 +829,7 @@ final class IslandModel: ObservableObject {
         if page == .notice { return notices.last != nil && !locked ? .notice : .music }
         if page == .question { return asking != nil && !locked ? .question : .music }
         if page == .call { return activeCall != nil ? .call : .music }
+        if page == .shelf { return settings.shelf && !locked ? .shelf : .music }
         return settings.weather ? page : .music
     }
 

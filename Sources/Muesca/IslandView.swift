@@ -159,6 +159,10 @@ struct IslandView: View {
                     // Sus partes aparecen una por una.
                     WeatherView(forecast: model.weather.forecast, detailed: model.settings.weatherDetailed, animated: !model.still)
                         .transition(.asymmetric(insertion: .identity, removal: Self.leave))
+                } else if model.visiblePage == .shelf {
+                    ShelfView(shelf: model.shelf, strip: model.strip, model: model, width: size.width - (model.hasNotch ? 36 : 44))
+                        .padding(.top, model.hasNotch ? model.notchSize.height + 5 : 24)
+                        .transition(.asymmetric(insertion: Self.enter, removal: Self.leave))
                 } else if model.visiblePage == .question, let turn = model.asking {
                     QuestionView(turn: turn, icon: model.settings.icon(turn.kind), open: model.answerInApp)
                         .padding(.top, model.noticeTop)

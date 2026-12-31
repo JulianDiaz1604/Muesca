@@ -11,12 +11,14 @@ enum BallItem: Equatable {
     case notice(Notice)
     /// El asistente, cuando la musica ocupa la isla.
     case assistant(AssistantTurn, icon: AssistantIconStyle?, showsWaiting: Bool)
+    /// Hay archivos en el estante.
+    case shelf(count: Int)
 
     /// El temporizador y las notificaciones van en un circulo; el resto, en una capsula.
     /// Agent and notification icons grow in the capsule; music and timers keep their size.
     var isBoosted: Bool {
         switch self {
-        case .notice, .assistant: return true
+        case .notice, .assistant, .shelf: return true
         default: return false
         }
     }
@@ -24,7 +26,7 @@ enum BallItem: Equatable {
     var width: CGFloat {
         switch self {
         case .timer, .notice: return BallLayout.size
-        case .music, .output, .assistant: return 43
+        case .music, .output, .assistant, .shelf: return 43
         }
     }
 }
@@ -166,6 +168,7 @@ struct ActivityBall: View {
         switch item {
         case .timer(let timer): TimerRing(timer: timer, now: now, running: shown)
         case .music: Artwork(image: artwork, size: 22)
+        case .shelf(let count): ShelfCount(count: count)
         case .notice(let notice):
             NoticeIcon(notice: notice, size: 24)
                 .accessibilityLabel("Notificación de \(AppIcon.name(notice.app))")
